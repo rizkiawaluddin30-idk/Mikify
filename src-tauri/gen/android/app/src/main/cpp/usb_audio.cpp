@@ -148,24 +148,17 @@ Java_com_mikify_player_UsbAudioNative_nativeStart(
     g_read_pos.store(0);
     g_played_frames.store(0);
 
-    if (ioctl(g_fd, USBDEVFS_CLAIMINTERFACE, &g_iface) < 0) {
-        LOGE("USBDEVFS_CLAIMINTERFACE failed for iface %d", g_iface);
-        return JNI_FALSE;
-    }
-
     usbdevfs_setinterface setif{};
     setif.interface = static_cast<unsigned int>(g_iface);
     setif.altsetting = static_cast<unsigned int>(altSetting);
     if (ioctl(g_fd, USBDEVFS_SETINTERFACE, &setif) < 0) {
         LOGE("USBDEVFS_SETINTERFACE failed for iface %d alt %d", g_iface, altSetting);
-        ioctl(g_fd, USBDEVFS_RELEASEINTERFACE, &g_iface);
         return JNI_FALSE;
     }
 
     g_running.store(true);
     if (pthread_create(&g_thread, nullptr, usb_iso_thread, nullptr) != 0) {
         g_running.store(false);
-        ioctl(g_fd, USBDEVFS_RELEASEINTERFACE, &g_iface);
         return JNI_FALSE;
     }
     g_thread_started = true;
@@ -202,7 +195,6 @@ Java_com_mikify_player_UsbAudioNative_nativeStop(JNIEnv*, jobject) {
         setif.interface = static_cast<unsigned int>(g_iface);
         setif.altsetting = 0;
         ioctl(g_fd, USBDEVFS_SETINTERFACE, &setif);
-        ioctl(g_fd, USBDEVFS_RELEASEINTERFACE, &g_iface);
     }
     g_iface = -1;
 }

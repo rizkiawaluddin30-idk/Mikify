@@ -50,6 +50,7 @@ class UsbAudioHelper(private val context: Context) {
 
   private val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
   private var connection: UsbDeviceConnection? = null
+  private var claimedIface: android.hardware.usb.UsbInterface? = null
   var activeSampleRate: Int = 0
     private set
   var activeBitDepth: Int = 0
@@ -104,6 +105,30 @@ class UsbAudioHelper(private val context: Context) {
       return false
     }
 
+    // Claim interface with force=true to detach Android's snd-usb-audio kernel driver
+    var targetIface: android.hardware.usb.UsbInterface? = null
+    for (idx in 0 until dev.interfaceCount) {
+      val iface = dev.getInterface(idx)
+      if (iface.id == chosen.iface && iface.alternateSetting == chosen.altSetting) {
+        targetIface = iface
+        break
+      }
+    }
+    if (targetIface == null) {
+      for (idx in 0 until dev.interfaceCount) {
+        val iface = dev.getInterface(idx)
+        if (iface.id == chosen.iface) {
+          targetIface = iface
+          break
+        }
+      }
+    }
+    if (targetIface == null || !conn.claimInterface(targetIface, true)) {
+      conn.close()
+      return false
+    }
+    claimedIface = targetIface
+
     // Set sample rate via UAC1 or UAC2 control transfer
     setSampleRate(conn, chosen, sampleRate)
 
@@ -136,9 +161,11 @@ class UsbAudioHelper(private val context: Context) {
   fun closeStream() {
     UsbAudioNative.nativeStop()
     try {
+      claimedIface?.let { connection?.releaseInterface(it) }
       connection?.close()
     } catch (_: Exception) {
     }
+    claimedIface = null
     connection = null
     activeSampleRate = 0
     activeBitDepth = 0
