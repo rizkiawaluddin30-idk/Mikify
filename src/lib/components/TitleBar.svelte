@@ -35,7 +35,7 @@
 
 <header
   data-tauri-drag-region
-  class="h-12 shrink-0 px-3 flex items-center justify-between gap-3 select-none z-30"
+  class="h-14 md:h-12 shrink-0 px-3 flex items-center justify-between gap-3 select-none z-30"
 >
   <!-- Left: Brand + Home -->
   <div class="flex items-center gap-2.5 min-w-0">
@@ -52,7 +52,7 @@
     <button
       type="button"
       onclick={() => app.navigate({ name: 'home' })}
-      class="w-8 h-8 rounded-full liquid-pill flex items-center justify-center text-text-secondary hover:text-white hover:bg-white/12 transition-colors cursor-pointer"
+      class="hidden md:flex w-8 h-8 rounded-full liquid-pill items-center justify-center text-text-secondary hover:text-white hover:bg-white/12 transition-colors cursor-pointer"
       title="Home"
     >
       <Home class="w-4 h-4" />
@@ -78,7 +78,7 @@
     <button
       type="button"
       onclick={() => app.navigate({ name: 'settings' })}
-      class="w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer {app
+      class="w-9 h-9 md:w-8 md:h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer {app
         .route.name === 'settings'
         ? 'bg-white/14 text-white'
         : 'text-text-secondary hover:text-white hover:bg-white/8'}"

@@ -43,6 +43,7 @@ export interface Toast {
 class AppStore {
   route = $state<Route>({ name: 'home' });
   previousRoute = $state<Route>({ name: 'home' });
+  private routeHistory: Route[] = [];
   overview = $state<LibraryOverview | null>(null);
   albums = $state<Album[]>([]);
   artists = $state<Artist[]>([]);
@@ -134,6 +135,12 @@ class AppStore {
   readonly isPreview = !isTauri();
 
   navigate(route: Route) {
+    const sameRoute =
+      route.name === this.route.name &&
+      ('id' in route ? route.id : undefined) === ('id' in this.route ? this.route.id : undefined);
+    if (!sameRoute) {
+      this.routeHistory = [...this.routeHistory.slice(-29), this.route];
+    }
     if (route.name === 'nowPlaying' && this.route.name !== 'nowPlaying') {
       this.previousRoute = this.route;
     }
@@ -143,6 +150,44 @@ class AppStore {
   closeNowPlaying() {
     this.route = this.previousRoute.name === 'nowPlaying' ? { name: 'home' } : this.previousRoute;
   }
+
+  private onPopState = () => {
+    if (this.searchOpen) {
+      this.searchOpen = false;
+      window.history.pushState({ mikifyGuard: true }, '');
+      return;
+    }
+    if (this.playlistPickerTarget) {
+      this.playlistPickerTarget = null;
+      window.history.pushState({ mikifyGuard: true }, '');
+      return;
+    }
+    if (this.queueOpen) {
+      this.queueOpen = false;
+      window.history.pushState({ mikifyGuard: true }, '');
+      return;
+    }
+    if (this.pipelineOpen) {
+      this.pipelineOpen = false;
+      window.history.pushState({ mikifyGuard: true }, '');
+      return;
+    }
+    if (this.route.name === 'nowPlaying') {
+      this.closeNowPlaying();
+      window.history.pushState({ mikifyGuard: true }, '');
+      return;
+    }
+    if (this.routeHistory.length > 0) {
+      const prev = this.routeHistory.pop()!;
+      this.route = prev;
+      window.history.pushState({ mikifyGuard: true }, '');
+      return;
+    }
+    if (this.route.name !== 'home') {
+      this.route = { name: 'home' };
+      window.history.pushState({ mikifyGuard: true }, '');
+    }
+  };
 
   toast(message: string, kind: Toast['kind'] = 'info') {
     const id = this.nextToastId++;
@@ -154,6 +199,11 @@ class AppStore {
 
   async init() {
     applyMobileTheme(getSavedMobileThemeId());
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ mikifyRoot: true }, '');
+      window.history.pushState({ mikifyGuard: true }, '');
+      window.addEventListener('popstate', this.onPopState);
+    }
     try {
       const [overview, playback, queue, devices, pipeline, settings, playlists, favorites] =
         await Promise.all([
@@ -252,6 +302,9 @@ class AppStore {
   }
 
   destroy() {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('popstate', this.onPopState);
+    }
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
     }

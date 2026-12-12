@@ -120,16 +120,35 @@
     folders = await invoke('get_library_folders');
   });
 
+  const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  let manualFolderPath = $state('');
+
+  async function addFolderPath(path: string) {
+    const trimmed = path.trim();
+    if (!trimmed) return;
+    try {
+      await invoke('add_library_folder', { path: trimmed });
+      folders = await invoke('get_library_folders');
+      manualFolderPath = '';
+      app.toast('Folder added, scanning…', 'success');
+      void invoke('scan_library');
+    } catch (e) {
+      app.toast(`Failed to add folder: ${e}`, 'error');
+    }
+  }
+
   async function addFolder() {
     if (!isTauri()) {
-      app.toast('Folder picker requires Tauri desktop runtime', 'error');
+      app.toast('Folder picker requires Tauri runtime', 'error');
       return;
     }
-    const selected = await open({ directory: true, multiple: false });
-    if (typeof selected === 'string') {
-      await invoke('add_library_folder', { path: selected });
-      folders = await invoke('get_library_folders');
-      void invoke('scan_library');
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (typeof selected === 'string') {
+        await addFolderPath(selected);
+      }
+    } catch {
+      app.toast('Use the quick-add buttons or enter folder path below', 'info');
     }
   }
 
@@ -157,7 +176,10 @@
       <div class="flex items-center gap-2">
         <button
           type="button"
-          onclick={() => invoke('scan_library')}
+          onclick={() => {
+            app.toast('Scanning library…', 'info');
+            void invoke('scan_library').catch((e) => app.toast(`Scan failed: ${e}`, 'error'));
+          }}
           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg-elevated hover:bg-bg-hover text-xs cursor-pointer"
         >
           <RefreshCw class="w-3.5 h-3.5" />
@@ -173,6 +195,49 @@
         </button>
       </div>
     </div>
+
+    {#if isAndroid}
+      <div class="space-y-2.5 pt-1">
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onclick={() => addFolderPath('/storage/emulated/0/Music')}
+            class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs text-text-primary cursor-pointer"
+          >
+            + Music
+          </button>
+          <button
+            type="button"
+            onclick={() => addFolderPath('/storage/emulated/0/Download')}
+            class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs text-text-primary cursor-pointer"
+          >
+            + Download
+          </button>
+          <button
+            type="button"
+            onclick={() => addFolderPath('/storage/emulated/0/Documents')}
+            class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs text-text-primary cursor-pointer"
+          >
+            + Documents
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            type="text"
+            bind:value={manualFolderPath}
+            placeholder="/storage/emulated/0/Music"
+            class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-bg-elevated border border-border-subtle text-xs text-text-primary outline-none font-mono"
+          />
+          <button
+            type="button"
+            onclick={() => addFolderPath(manualFolderPath)}
+            class="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-medium cursor-pointer"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+    {/if}
 
     {#if folders.length === 0}
       <div class="text-xs text-text-muted py-3">No folders added yet.</div>

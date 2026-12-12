@@ -39,6 +39,12 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+@media (max-width: 767px) {
+  html {
+    font-size: 18px;
+  }
+}
+
 /* Dark Liquid Glass surfaces */
 .liquid-glass {
   background: linear-gradient(

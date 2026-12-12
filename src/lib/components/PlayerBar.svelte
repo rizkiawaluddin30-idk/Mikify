@@ -87,7 +87,7 @@
   style="transform: translateY({dragOffsetY}px); transition: {dragging
     ? 'none'
     : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'};"
-  class="relative h-16 md:h-20 shrink-0 liquid-glass-elevated rounded-2xl px-3 md:px-4 flex items-center justify-between gap-3 md:gap-4 z-20 overflow-hidden"
+  class="relative h-[72px] md:h-20 shrink-0 liquid-glass-elevated rounded-2xl px-3 md:px-4 flex items-center justify-between gap-3 md:gap-4 z-20 overflow-hidden"
 >
   <!-- Mobile swipe-up handle -->
   {#if isYt || track}
@@ -111,7 +111,7 @@
         <Artwork
           path={displayArt}
           alt={displayTitle}
-          sizeClass="w-10 h-10 md:w-12 md:h-12"
+          sizeClass="w-11 h-11 md:w-12 md:h-12"
           roundedClass="rounded-lg"
         />
         <div class="min-w-0 flex-1">
