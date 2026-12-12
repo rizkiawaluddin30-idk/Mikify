@@ -99,6 +99,7 @@ class YoutubeStore {
 
     if (this.player) {
       this.player.loadVideoById(videoId);
+      this.player.playVideo?.();
       return;
     }
 

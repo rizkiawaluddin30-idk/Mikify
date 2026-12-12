@@ -31,6 +31,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : TauriActivity() {
   private var mediaBridge: MikifyMediaBridge? = null
+  private var wryWebView: WebView? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -40,9 +41,17 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    wryWebView = webView
+    webView.settings.mediaPlaybackRequiresUserGesture = false
     val bridge = MikifyMediaBridge(this, webView)
     mediaBridge = bridge
     webView.addJavascriptInterface(bridge, "MikifyMedia")
+  }
+
+  override fun onResume() {
+    super.onResume()
+    wryWebView?.onResume()
+    wryWebView?.resumeTimers()
   }
 
   override fun onDestroy() {
