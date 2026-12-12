@@ -133,6 +133,8 @@ pub fn negotiate_exclusive_format(
             candidates.push(WaveFormat::new(16, 16, WasapiSampleType::Int, sr, ch, None));
             candidates.push(WaveFormat::new(32, 16, WasapiSampleType::Int, sr, ch, None));
             candidates.push(WaveFormat::new(32, 24, WasapiSampleType::Int, sr, ch, None));
+            candidates.push(WaveFormat::new(32, 32, WasapiSampleType::Int, sr, ch, None));
+            candidates.push(WaveFormat::new(24, 24, WasapiSampleType::Int, sr, ch, None));
         }
         Some(24) => {
             candidates.push(WaveFormat::new(24, 24, WasapiSampleType::Int, sr, ch, None));
