@@ -1,0 +1,16 @@
+node_modules/
+dist/
+target/
+preview/
+*.exe
+*.msi
+*.apk
+*.aab
+*.keystore
+*.jks
+.DS_Store
+Thumbs.db
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/build/
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/app/src/main/jniLibs/

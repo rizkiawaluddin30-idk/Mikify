@@ -1,0 +1,32 @@
+[package]
+name = "mikify"
+version = "1.0.0"
+description = "Mikify — High-fidelity Windows desktop music player"
+edition = "2021"
+
+[lib]
+name = "mikify_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+mikify-audio = { path = "../crates/mikify-audio" }
+mikify-library = { path = "../crates/mikify-library" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+serde.workspace = true
+serde_json = "1"
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+parking_lot.workspace = true
+crossbeam-channel.workspace = true
+reqwest = { version = "0.13", features = ["json"] }
+webpki-root-certs = "1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+souvlaki = "0.9"
+raw-window-handle = "0.6"

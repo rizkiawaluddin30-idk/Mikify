@@ -1,0 +1,21 @@
+[package]
+name = "mikify-audio"
+description = "Mikify audio engine: decoding, PCM pipeline, WASAPI output, bit-perfect verification"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+rtrb.workspace = true
+parking_lot.workspace = true
+crossbeam-channel.workspace = true
+symphonia = { workspace = true, features = ["flac", "wav", "pcm", "mp3", "aac", "isomp4", "alac", "ogg", "vorbis", "aiff"] }
+
+[target.'cfg(windows)'.dependencies]
+wasapi.workspace = true
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio"] }
+
+[dev-dependencies]

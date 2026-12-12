@@ -1,0 +1,20 @@
+[package]
+name = "mikify-library"
+description = "Mikify music library: SQLite schema, scanner, metadata, artwork cache"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = "1"
+thiserror.workspace = true
+tracing.workspace = true
+lofty.workspace = true
+rusqlite.workspace = true
+parking_lot.workspace = true
+walkdir = "3"
+sha2 = "0.11"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+chrono = { version = "0.4", features = ["serde"] }
+mikify-audio = { path = "../mikify-audio" }
