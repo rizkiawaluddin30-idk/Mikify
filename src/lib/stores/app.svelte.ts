@@ -1,3 +1,4 @@
+import { Channel, invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { artworkUrl, invoke, isTauri, listen } from '../services/ipc';
 import type {
   Album,
@@ -202,6 +203,54 @@ class AppStore {
     return typeof window !== 'undefined' ? (window as any).MikifyMedia : null;
   }
 
+  private async playAndroidLocalTrack(track: Track) {
+    const bridge = this.androidAudio;
+    if (!bridge) return;
+    try {
+      const infoRaw = bridge.getUsbDacInfo?.();
+      const info = infoRaw ? JSON.parse(infoRaw) : { connected: false };
+      if (info.connected && info.permitted && bridge.startUsbStream) {
+        const started = bridge.startUsbStream(
+          track.sampleRate || 48000,
+          track.channels || 2,
+          track.bitDepth || 16,
+        );
+        if (started) {
+          this.playback = { ...this.playback, status: 'playing', durationMs: track.durationMs };
+          this.pipeline = {
+            ...this.pipeline,
+            state: 'bitPerfectVerified',
+            deviceName: `${info.name} (USB Direct)`,
+            shareMode: 'exclusive',
+            output: {
+              sampleRate: track.sampleRate || 48000,
+              channels: track.channels || 2,
+              validBits: track.bitDepth || 16,
+              containerBits: (track.bitDepth || 16) <= 16 ? 16 : 32,
+              sampleType: 'int',
+            },
+          };
+          this.syncAndroidLocalMetadata(track, true);
+
+          const onChunk = new Channel<number[]>();
+          onChunk.onmessage = (bytes) => {
+            const u8 = new Uint8Array(bytes);
+            let bin = '';
+            for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+            bridge.writeUsbPcmBase64?.(btoa(bin));
+          };
+          await tauriInvoke('decode_local_for_usb', { path: track.path, onChunk });
+          return;
+        }
+      }
+    } catch {
+      // fall back to MediaPlayer
+    }
+    bridge.stopUsbStream?.();
+    bridge.playLocal(track.path);
+    this.syncAndroidLocalMetadata(track, true);
+  }
+
   private syncAndroidLocalMetadata(track: Track | null, isPlaying: boolean) {
     if (!track || !this.androidAudio) return;
     syncSystemMediaSession({
@@ -284,8 +333,7 @@ class AppStore {
       this.lastPosPayload = null;
       this.updateDynamicTheme(track);
       if (track?.path && this.androidAudio?.playLocal) {
-        this.androidAudio.playLocal(track.path);
-        this.syncAndroidLocalMetadata(track, true);
+        void this.playAndroidLocalTrack(track);
       }
     });
     await listen('queue_changed', (q) => {

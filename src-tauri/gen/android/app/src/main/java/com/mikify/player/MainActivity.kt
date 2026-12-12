@@ -20,6 +20,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -87,6 +88,7 @@ private class MikifyMediaBridge(
   private val executor = Executors.newSingleThreadExecutor()
   private val mediaSession: MediaSession = MediaSession(activity, "MikifyMediaSession")
   private var mediaPlayer: MediaPlayer? = null
+  private val usbAudio = UsbAudioHelper(activity)
   private var lastArtworkUrl: String = ""
   private var lastBitmap: Bitmap? = null
 
@@ -206,6 +208,10 @@ private class MikifyMediaBridge(
       mediaPlayer = null
     } catch (_: Exception) {
     }
+    try {
+      usbAudio.closeStream()
+    } catch (_: Exception) {
+    }
     mediaSession.isActive = false
     mediaSession.release()
     executor.shutdownNow()
@@ -317,6 +323,43 @@ private class MikifyMediaBridge(
     } catch (_: Exception) {
       0
     }
+  }
+
+  @JavascriptInterface
+  fun getUsbDacInfo(): String {
+    val dev = usbAudio.findAudioDac() ?: return "{\"connected\":false}"
+    val name = (dev.productName ?: "USB Audio DAC").replace("\"", "")
+    val permitted = usbAudio.hasPermission(dev)
+    if (!permitted) {
+      usbAudio.requestPermission(dev)
+    }
+    return "{\"connected\":true,\"permitted\":$permitted,\"name\":\"$name\",\"activeSampleRate\":${usbAudio.activeSampleRate},\"activeBitDepth\":${usbAudio.activeBitDepth}}"
+  }
+
+  @JavascriptInterface
+  fun startUsbStream(sampleRate: Int, channels: Int, bitDepth: Int): Boolean {
+    stopLocal()
+    return usbAudio.openStream(sampleRate, channels, bitDepth)
+  }
+
+  @JavascriptInterface
+  fun writeUsbPcmBase64(b64: String): Int {
+    return try {
+      val bytes = Base64.decode(b64, Base64.DEFAULT)
+      usbAudio.writePcm(bytes, bytes.size)
+    } catch (_: Exception) {
+      0
+    }
+  }
+
+  @JavascriptInterface
+  fun stopUsbStream() {
+    usbAudio.closeStream()
+  }
+
+  @JavascriptInterface
+  fun getUsbPlayedFrames(): Long {
+    return usbAudio.getPlayedFrames()
   }
 
   private fun loadBitmap(url: String): Bitmap? {

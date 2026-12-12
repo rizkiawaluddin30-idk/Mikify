@@ -326,3 +326,45 @@ pub fn update_media_session(
     let _ = (state, title, artist, album, cover_url, is_playing, duration_ms);
     Ok(())
 }
+
+#[tauri::command]
+pub async fn decode_local_for_usb(
+    path: String,
+    on_chunk: tauri::ipc::Channel<Vec<u8>>,
+) -> Result<mikify_audio::SourceFormat, String> {
+    use mikify_audio::decoder::AudioDecoderSession;
+    use mikify_audio::dsp::DspProcessor;
+    use mikify_audio::pcm::{adapt_pcm, PcmScratch};
+    use mikify_audio::{AudioFormat, SampleType};
+
+    let mut decoder = AudioDecoderSession::open(std::path::Path::new(&path))
+        .map_err(|e| format!("Decoder open failed: {e}"))?;
+    let src = decoder.source_format().clone();
+    let target_fmt = AudioFormat {
+        sample_rate: src.sample_rate,
+        channels: src.channels.max(1),
+        valid_bits: src.bits_per_sample.unwrap_or(16).clamp(16, 32),
+        container_bits: if src.bits_per_sample.unwrap_or(16) <= 16 { 16 } else { 32 },
+        sample_type: SampleType::Int,
+    };
+
+    tokio::task::spawn_blocking(move || {
+        let mut scratch = PcmScratch::default();
+        let mut dsp = DspProcessor::new(src.sample_rate, src.channels.max(1) as usize);
+        loop {
+            match decoder.next_decoded() {
+                Ok(Some(buf)) => {
+                    adapt_pcm(&buf, src.sample_rate, src.bits_per_sample, &target_fmt, &mut dsp, &mut scratch);
+                    if !scratch.out_bytes.is_empty() {
+                        if on_chunk.send(scratch.out_bytes.clone()).is_err() {
+                            break;
+                        }
+                    }
+                }
+                Ok(None) | Err(_) => break,
+            }
+        }
+    });
+
+    Ok(src)
+}

@@ -202,6 +202,7 @@ pub fn run() {
             commands::playback::move_queue_item,
             commands::playback::clear_queue,
             commands::playback::update_media_session,
+            commands::playback::decode_local_for_usb,
             commands::audio::get_audio_devices,
             commands::audio::select_audio_device,
             commands::audio::configure_audio_output,
