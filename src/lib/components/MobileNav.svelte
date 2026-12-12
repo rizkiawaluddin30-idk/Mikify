@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { CirclePlay, Disc3, Heart, Home, ListMusic, Mic2, Music2 } from '@lucide/svelte';
+  import { CirclePlay, Disc3, Home, ListMusic, Mic2, Music2 } from '@lucide/svelte';
   import { app, type Route } from '../stores/app.svelte';
 
   const items: { label: string; route: Route; icon: typeof Home }[] = [
     { label: 'Home', route: { name: 'home' }, icon: Home },
+    { label: 'YouTube', route: { name: 'youtube' }, icon: CirclePlay },
     { label: 'Albums', route: { name: 'albums' }, icon: Disc3 },
     { label: 'Artists', route: { name: 'artists' }, icon: Mic2 },
     { label: 'Tracks', route: { name: 'tracks' }, icon: Music2 },
     { label: 'Playlists', route: { name: 'playlists' }, icon: ListMusic },
-    { label: 'Favorites', route: { name: 'favorites' }, icon: Heart },
-    { label: 'YouTube', route: { name: 'youtube' }, icon: CirclePlay },
   ];
 </script>
 

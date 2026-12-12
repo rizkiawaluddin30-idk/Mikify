@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ListMusic, Plus, Trash2 } from '@lucide/svelte';
+  import { Heart, ListMusic, Plus, Trash2 } from '@lucide/svelte';
   import { invoke } from '../services/ipc';
   import { app } from '../stores/app.svelte';
   import { formatDuration } from '../utils/format';
@@ -37,11 +37,23 @@
     </div>
   </div>
 
-  {#if app.playlists.length === 0}
-    <div class="text-center text-xs text-text-muted py-16">No playlists yet</div>
-  {:else}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      {#each app.playlists as pl (pl.id)}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <!-- Pinned Liked Music -->
+    <button
+      type="button"
+      onclick={() => app.navigate({ name: 'favorites' })}
+      class="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-br from-rose-500/18 to-bg-surface/80 hover:from-rose-500/25 border border-rose-500/25 text-left cursor-pointer"
+    >
+      <div class="w-10 h-10 rounded-xl bg-rose-500/25 flex items-center justify-center shrink-0">
+        <Heart class="w-5 h-5 text-rose-400 fill-current" />
+      </div>
+      <div class="min-w-0">
+        <div class="truncate text-sm font-semibold text-white">Liked Music</div>
+        <div class="text-xs text-text-secondary">{app.favorites.length} tracks</div>
+      </div>
+    </button>
+
+    {#each app.playlists as pl (pl.id)}
         <div class="flex items-center justify-between p-4 rounded-2xl bg-bg-surface/70 hover:bg-bg-elevated border border-border-subtle">
           <button
             type="button"
@@ -68,6 +80,5 @@
           </button>
         </div>
       {/each}
-    </div>
-  {/if}
+  </div>
 </div>

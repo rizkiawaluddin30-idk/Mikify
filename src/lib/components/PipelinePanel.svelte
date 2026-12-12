@@ -9,7 +9,7 @@
 {#if app.pipelineOpen}
   <aside
     transition:fly={{ x: 340, duration: 200 }}
-    class="w-96 shrink-0 h-full liquid-glass rounded-2xl flex flex-col z-10 overflow-hidden"
+    class="fixed inset-3 md:static md:w-96 shrink-0 md:h-full liquid-glass-elevated md:liquid-glass rounded-2xl flex flex-col z-50 md:z-10 overflow-hidden"
   >
     <div class="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
       <div class="flex items-center gap-2.5">

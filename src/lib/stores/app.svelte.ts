@@ -248,6 +248,27 @@ class AppStore {
     }
     bridge.stopUsbStream?.();
     bridge.playLocal(track.path);
+    this.pipeline = {
+      ...this.pipeline,
+      state: 'shared',
+      deviceName: 'Android AudioFlinger (System Mixer)',
+      shareMode: 'shared',
+      source: {
+        codec: track.codec,
+        sampleRate: track.sampleRate ?? 48000,
+        bitsPerSample: track.bitDepth ?? 16,
+        sampleFormat: `${track.bitDepth ?? 16}-bit`,
+        channels: track.channels ?? 2,
+        lossless: ['FLAC', 'WAV', 'ALAC'].includes(track.codec.toUpperCase()),
+      },
+      output: {
+        sampleRate: 48000,
+        channels: track.channels || 2,
+        validBits: 16,
+        containerBits: 16,
+        sampleType: 'int',
+      },
+    };
     this.syncAndroidLocalMetadata(track, true);
   }
 
@@ -489,7 +510,14 @@ class AppStore {
   }
 
   async toggleFavorite(trackId: number) {
-    await invoke('toggle_favorite', { trackId });
+    const newFav = await invoke('toggle_favorite', { trackId });
+    if (this.playback.track?.id === trackId) {
+      this.playback = {
+        ...this.playback,
+        track: { ...this.playback.track, favorite: newFav },
+      };
+    }
+    this.favorites = await invoke('get_favorites');
   }
 
   async saveSettings(next: AppSettings) {
