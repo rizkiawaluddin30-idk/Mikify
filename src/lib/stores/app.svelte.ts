@@ -239,7 +239,12 @@ class AppStore {
             for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
             bridge.writeUsbPcmBase64?.(btoa(bin));
           };
-          await tauriInvoke('decode_local_for_usb', { path: track.path, onChunk });
+          const targetBits = bridge.getUsbActiveBitDepth?.() || track.bitDepth || 16;
+          await tauriInvoke('decode_local_for_usb', {
+            path: track.path,
+            targetBitDepth: targetBits,
+            onChunk,
+          });
           return;
         }
       }

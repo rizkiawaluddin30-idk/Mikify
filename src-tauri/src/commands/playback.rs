@@ -330,6 +330,7 @@ pub fn update_media_session(
 #[tauri::command]
 pub async fn decode_local_for_usb(
     path: String,
+    target_bit_depth: Option<u16>,
     on_chunk: tauri::ipc::Channel<Vec<u8>>,
 ) -> Result<mikify_audio::SourceFormat, String> {
     use mikify_audio::decoder::AudioDecoderSession;
@@ -340,11 +341,14 @@ pub async fn decode_local_for_usb(
     let mut decoder = AudioDecoderSession::open(std::path::Path::new(&path))
         .map_err(|e| format!("Decoder open failed: {e}"))?;
     let src = decoder.source_format().clone();
+    let req_bits = target_bit_depth
+        .unwrap_or_else(|| src.bits_per_sample.unwrap_or(16))
+        .clamp(16, 32);
     let target_fmt = AudioFormat {
         sample_rate: src.sample_rate,
         channels: src.channels.max(1),
-        valid_bits: src.bits_per_sample.unwrap_or(16).clamp(16, 32),
-        container_bits: if src.bits_per_sample.unwrap_or(16) <= 16 { 16 } else { 32 },
+        valid_bits: req_bits,
+        container_bits: if req_bits <= 16 { 16 } else { 32 },
         sample_type: SampleType::Int,
     };
 
