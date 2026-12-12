@@ -71,7 +71,7 @@
           <button
             type="button"
             onclick={() => playRow(track, actualIndex)}
-            class="w-7 h-7 flex items-center justify-center rounded-lg text-xs text-text-muted group-hover:text-white cursor-pointer shrink-0"
+            class="hidden sm:flex w-7 h-7 items-center justify-center rounded-lg text-xs text-text-muted group-hover:text-white cursor-pointer shrink-0"
             title="Play"
           >
             <span class="group-hover:hidden">{track.trackNumber ?? actualIndex + 1}</span>
@@ -85,12 +85,16 @@
             roundedClass="rounded-lg"
           />
 
-          <div class="min-w-0 flex-1">
+          <button
+            type="button"
+            onclick={() => playRow(track, actualIndex)}
+            class="min-w-0 flex-1 text-left cursor-pointer"
+          >
             <div class="truncate text-sm font-medium {isCurrent ? 'text-[var(--accent)]' : ''}">
               {track.title}
             </div>
             <div class="truncate text-xs text-text-secondary">{track.artistName}</div>
-          </div>
+          </button>
 
           {#if showAlbum}
             <div class="hidden md:block w-48 truncate text-xs text-text-secondary">
@@ -105,7 +109,7 @@
           <button
             type="button"
             onclick={() => app.toggleFavorite(track.id)}
-            class="p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer {track.favorite
+            class="hidden sm:inline-flex p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer {track.favorite
               ? '!opacity-100 text-rose-400'
               : 'text-text-muted hover:text-white'}"
             title="Toggle favorite"

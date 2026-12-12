@@ -13,7 +13,9 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
 import android.media.MediaMetadata
+import android.media.MediaPlayer
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -84,6 +86,7 @@ private class MikifyMediaBridge(
     activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
   private val executor = Executors.newSingleThreadExecutor()
   private val mediaSession: MediaSession = MediaSession(activity, "MikifyMediaSession")
+  private var mediaPlayer: MediaPlayer? = null
   private var lastArtworkUrl: String = ""
   private var lastBitmap: Bitmap? = null
 
@@ -198,9 +201,122 @@ private class MikifyMediaBridge(
       activity.unregisterReceiver(actionReceiver)
     } catch (_: Exception) {
     }
+    try {
+      mediaPlayer?.release()
+      mediaPlayer = null
+    } catch (_: Exception) {
+    }
     mediaSession.isActive = false
     mediaSession.release()
     executor.shutdownNow()
+  }
+
+  private fun dispatchJs(script: String) {
+    activity.runOnUiThread {
+      webView.evaluateJavascript(script, null)
+    }
+  }
+
+  @JavascriptInterface
+  fun playLocal(filePath: String) {
+    activity.runOnUiThread {
+      try {
+        mediaPlayer?.release()
+        mediaPlayer = null
+        val mp = MediaPlayer().apply {
+          setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+              .build(),
+          )
+          setDataSource(filePath)
+          setOnPreparedListener {
+            it.start()
+            dispatchJs("window.__mikifyLocalState && window.__mikifyLocalState('playing', ${it.duration});")
+          }
+          setOnCompletionListener {
+            dispatchJs("window.__mikifyLocalEnded && window.__mikifyLocalEnded();")
+          }
+          setOnErrorListener { _, what, extra ->
+            dispatchJs("window.__mikifyLocalError && window.__mikifyLocalError('Playback error ($what/$extra)');")
+            true
+          }
+          prepareAsync()
+        }
+        mediaPlayer = mp
+      } catch (e: Exception) {
+        dispatchJs("window.__mikifyLocalError && window.__mikifyLocalError('Cannot play file: ${e.message?.replace("'", "")}');")
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun pauseLocal() {
+    activity.runOnUiThread {
+      try {
+        if (mediaPlayer?.isPlaying == true) {
+          mediaPlayer?.pause()
+          dispatchJs("window.__mikifyLocalState && window.__mikifyLocalState('paused', ${mediaPlayer?.duration ?: 0});")
+        }
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun resumeLocal() {
+    activity.runOnUiThread {
+      try {
+        if (mediaPlayer != null && mediaPlayer?.isPlaying == false) {
+          mediaPlayer?.start()
+          dispatchJs("window.__mikifyLocalState && window.__mikifyLocalState('playing', ${mediaPlayer?.duration ?: 0});")
+        }
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun stopLocal() {
+    activity.runOnUiThread {
+      try {
+        mediaPlayer?.stop()
+        mediaPlayer?.release()
+        mediaPlayer = null
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun seekLocal(ms: Int) {
+    activity.runOnUiThread {
+      try {
+        mediaPlayer?.seekTo(ms)
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun setVolumeLocal(vol: Float) {
+    activity.runOnUiThread {
+      try {
+        val v = vol.coerceIn(0f, 1f)
+        mediaPlayer?.setVolume(v, v)
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  @JavascriptInterface
+  fun getPositionMs(): Int {
+    return try {
+      mediaPlayer?.currentPosition ?: 0
+    } catch (_: Exception) {
+      0
+    }
   }
 
   private fun loadBitmap(url: String): Bitmap? {

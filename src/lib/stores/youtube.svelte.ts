@@ -173,6 +173,9 @@ class YoutubeStore {
   }
 
   async playTrack(track: YoutubeTrack, list?: YoutubeTrack[]) {
+    if (typeof window !== 'undefined') {
+      (window as any).MikifyMedia?.stopLocal?.();
+    }
     if (app.playback.status === 'playing') {
       await invoke('pause_playback');
     }

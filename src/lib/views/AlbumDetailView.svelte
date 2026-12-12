@@ -21,7 +21,7 @@
   }
 </script>
 
-<div class="p-6 h-full flex flex-col gap-6 overflow-hidden">
+<div class="p-4 sm:p-6 h-full flex flex-col gap-4 sm:gap-6 overflow-hidden">
   <button
     type="button"
     onclick={() => app.navigate({ name: 'albums' })}
@@ -32,15 +32,15 @@
   </button>
 
   {#if detail}
-    <div class="flex items-end gap-6">
+    <div class="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-6 text-center sm:text-left">
       <Artwork
         path={detail.album.artworkPath ?? detail.album.artworkThumbPath}
         alt={detail.album.title}
-        sizeClass="w-44 h-44"
+        sizeClass="w-36 h-36 sm:w-44 sm:h-44"
         roundedClass="rounded-2xl shadow-2xl"
       />
-      <div class="space-y-2 min-w-0">
-        <h1 class="text-3xl font-bold tracking-tight truncate">{detail.album.title}</h1>
+      <div class="space-y-1.5 sm:space-y-2 min-w-0 w-full">
+        <h1 class="text-xl sm:text-3xl font-bold tracking-tight line-clamp-2">{detail.album.title}</h1>
         <p class="text-sm text-text-secondary">
           {detail.album.artistName}
           {detail.album.year ? ` · ${detail.album.year}` : ''}

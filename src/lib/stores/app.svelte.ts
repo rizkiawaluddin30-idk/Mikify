@@ -18,6 +18,7 @@ import type {
   Track,
 } from '../types/ipc';
 import { applyTheme, extractColorsFromUrl, resetTheme } from '../utils/color';
+import { syncSystemMediaSession } from '../utils/mediaSession';
 import { applyMobileTheme, getSavedMobileThemeId } from '../utils/theme';
 
 export type Route =
@@ -197,12 +198,42 @@ class AppStore {
     }, 4000);
   }
 
+  private get androidAudio(): any {
+    return typeof window !== 'undefined' ? (window as any).MikifyMedia : null;
+  }
+
+  private syncAndroidLocalMetadata(track: Track | null, isPlaying: boolean) {
+    if (!track || !this.androidAudio) return;
+    syncSystemMediaSession({
+      title: track.title,
+      artist: track.artistName,
+      album: track.albumTitle,
+      artworkUrl: track.artworkPath ?? track.artworkThumbPath,
+      isPlaying,
+      durationMs: this.playback.durationMs || track.durationMs,
+    });
+  }
+
   async init() {
     applyMobileTheme(getSavedMobileThemeId());
     if (typeof window !== 'undefined') {
       window.history.replaceState({ mikifyRoot: true }, '');
       window.history.pushState({ mikifyGuard: true }, '');
       window.addEventListener('popstate', this.onPopState);
+      (window as any).__mikifyLocalEnded = () => {
+        void this.next();
+      };
+      (window as any).__mikifyLocalState = (st: string, dur: number) => {
+        this.playback = {
+          ...this.playback,
+          status: st === 'playing' ? 'playing' : 'paused',
+          durationMs: dur > 0 ? dur : this.playback.durationMs,
+        };
+        this.syncAndroidLocalMetadata(this.playback.track, st === 'playing');
+      };
+      (window as any).__mikifyLocalError = (msg: string) => {
+        this.toast(msg, 'error');
+      };
     }
     try {
       const [overview, playback, queue, devices, pipeline, settings, playlists, favorites] =
@@ -252,6 +283,10 @@ class AppStore {
       this.interpolatedPositionMs = 0;
       this.lastPosPayload = null;
       this.updateDynamicTheme(track);
+      if (track?.path && this.androidAudio?.playLocal) {
+        this.androidAudio.playLocal(track.path);
+        this.syncAndroidLocalMetadata(track, true);
+      }
     });
     await listen('queue_changed', (q) => {
       this.queue = q;
@@ -289,7 +324,13 @@ class AppStore {
 
   private startPositionLoop() {
     const tick = () => {
-      if (this.playback.status === 'playing' && this.lastPosPayload?.playing) {
+      if (this.androidAudio?.getPositionMs && this.playback.status === 'playing') {
+        try {
+          this.interpolatedPositionMs = this.androidAudio.getPositionMs();
+        } catch {
+          // ignore
+        }
+      } else if (this.playback.status === 'playing' && this.lastPosPayload?.playing) {
         const elapsed = Date.now() - this.lastPosPayload.emittedAt;
         this.interpolatedPositionMs = Math.min(
           this.lastPosPayload.durationMs,
@@ -351,6 +392,14 @@ class AppStore {
   }
 
   async togglePlay() {
+    if (this.androidAudio?.playLocal && this.playback.track) {
+      if (this.playback.status === 'playing') {
+        this.androidAudio.pauseLocal();
+      } else {
+        this.androidAudio.resumeLocal();
+      }
+      return;
+    }
     await invoke('toggle_playback');
   }
 
@@ -364,10 +413,16 @@ class AppStore {
 
   async seek(ms: number) {
     this.interpolatedPositionMs = ms;
+    if (this.androidAudio?.seekLocal) {
+      this.androidAudio.seekLocal(Math.round(ms));
+    }
     await invoke('seek_track', { positionMs: Math.round(ms) });
   }
 
   async setVolume(v: number) {
+    if (this.androidAudio?.setVolumeLocal) {
+      this.androidAudio.setVolumeLocal(v);
+    }
     await invoke('set_volume', { volume: v });
   }
 

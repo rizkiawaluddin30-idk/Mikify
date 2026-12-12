@@ -104,7 +104,7 @@
   style="transform: translateY({dragY}px) scale({1 - Math.min(dragY / 1800, 0.06)}); opacity: {Math.max(0.4, 1 - dragY / 500)}; transition: {dragging
     ? 'none'
     : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease'};"
-  class="relative h-full w-full overflow-y-auto flex flex-col justify-between p-4 sm:p-6 md:p-8"
+  class="relative h-full w-full overflow-y-auto flex flex-col justify-between p-3.5 sm:p-6 md:p-8"
 >
   <!-- Mobile drag handle -->
   <div class="md:hidden w-10 h-1 rounded-full bg-white/25 mx-auto mb-2 shrink-0"></div>
@@ -128,6 +128,18 @@
     <span class="text-xs font-medium uppercase tracking-widest text-text-muted">Now Playing</span>
 
     <div class="flex items-center gap-1.5">
+      {#if !isYt && track}
+        <button
+          type="button"
+          onclick={() => app.toggleFavorite(track.id)}
+          class="w-9 h-9 rounded-full liquid-pill flex items-center justify-center cursor-pointer {track.favorite
+            ? 'text-rose-400'
+            : 'text-text-secondary hover:text-white'}"
+          title="Favorite"
+        >
+          <Heart class="w-4 h-4 {track.favorite ? 'fill-current' : ''}" />
+        </button>
+      {/if}
       {#if isYt || track}
         <button
           type="button"
@@ -152,7 +164,7 @@
   </div>
 
   {#if isYt || track}
-    <div class="relative z-10 max-w-4xl w-full mx-auto my-auto grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-center py-4">
+    <div class="relative z-10 max-w-4xl w-full mx-auto my-auto grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-10 items-center py-2 md:py-4">
       <!-- Artwork -->
       <div class="flex justify-center">
         {#key isYt ? ytTrack?.videoId : track?.id}
@@ -160,7 +172,7 @@
             <Artwork
               path={displayArt}
               alt={displayTitle ?? 'Album artwork'}
-              sizeClass="w-[min(76vw,320px)] h-[min(76vw,320px)] md:w-80 md:h-80"
+              sizeClass="w-[min(68vw,270px)] h-[min(68vw,270px)] md:w-80 md:h-80"
               roundedClass="rounded-3xl shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
             />
           </div>
@@ -168,7 +180,7 @@
       </div>
 
       <!-- Info + Controls -->
-      <div class="space-y-5 md:space-y-6">
+      <div class="space-y-4 md:space-y-6">
         <div class="space-y-1 text-center md:text-left">
           <div class="flex items-center justify-center md:justify-start gap-2">
             {#if isYt}
@@ -273,19 +285,6 @@
               <Repeat class="w-4 h-4" />
             {/if}
           </button>
-
-          {#if !isYt && track}
-            <button
-              type="button"
-              onclick={() => app.toggleFavorite(track.id)}
-              class="p-2 rounded-full cursor-pointer {track.favorite
-                ? 'text-rose-400'
-                : 'text-text-muted hover:text-white'}"
-              title="Favorite"
-            >
-              <Heart class="w-5 h-5 {track.favorite ? 'fill-current' : ''}" />
-            </button>
-          {/if}
         </div>
 
         <!-- Output Pill -->
