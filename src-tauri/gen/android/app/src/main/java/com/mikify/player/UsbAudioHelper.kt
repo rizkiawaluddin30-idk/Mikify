@@ -55,6 +55,8 @@ class UsbAudioHelper(private val context: Context) {
     private set
   var activeBitDepth: Int = 0
     private set
+  var activeBytesPerSample: Int = 2
+    private set
 
   fun findAudioDac(): UsbDevice? {
     for (dev in usbManager.deviceList.values) {
@@ -149,6 +151,7 @@ class UsbAudioHelper(private val context: Context) {
     connection = conn
     activeSampleRate = sampleRate
     activeBitDepth = chosen.bitDepth
+    activeBytesPerSample = chosen.bytesPerSample
     return true
   }
 
@@ -169,6 +172,7 @@ class UsbAudioHelper(private val context: Context) {
     connection = null
     activeSampleRate = 0
     activeBitDepth = 0
+    activeBytesPerSample = 2
   }
 
   private fun setSampleRate(conn: UsbDeviceConnection, cfg: UsbStreamConfig, rate: Int) {

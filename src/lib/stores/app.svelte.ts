@@ -216,9 +216,11 @@ class AppStore {
         const bits = track.bitDepth || 16;
         if (bridge.startUsbStream(sr, ch, bits)) {
           const targetBits = bridge.getUsbActiveBitDepth?.() || bits;
+          const targetBytes = bridge.getUsbActiveBytesPerSample?.() || (targetBits <= 16 ? 2 : 4);
           await tauriInvoke('start_android_usb_playback', {
             path: track.path,
             targetBitDepth: targetBits,
+            targetBytesPerSample: targetBytes,
           });
           this.playback = { ...this.playback, status: 'playing', durationMs: track.durationMs };
           this.pipeline = {

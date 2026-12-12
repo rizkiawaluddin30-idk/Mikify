@@ -338,6 +338,7 @@ pub fn stop_android_usb_playback() {
 pub async fn start_android_usb_playback(
     path: String,
     target_bit_depth: Option<u16>,
+    target_bytes_per_sample: Option<u16>,
 ) -> Result<mikify_audio::SourceFormat, String> {
     use mikify_audio::decoder::AudioDecoderSession;
     use mikify_audio::dsp::DspProcessor;
@@ -348,14 +349,20 @@ pub async fn start_android_usb_playback(
     let mut decoder = AudioDecoderSession::open(std::path::Path::new(&path))
         .map_err(|e| format!("Decoder open failed: {e}"))?;
     let src = decoder.source_format().clone();
+    let req_bytes = target_bytes_per_sample.unwrap_or(2);
     let req_bits = target_bit_depth
         .unwrap_or_else(|| src.bits_per_sample.unwrap_or(16))
         .clamp(16, 32);
+    let container_bits = match req_bytes {
+        2 => 16,
+        3 => 24,
+        _ => 32,
+    };
     let target_fmt = AudioFormat {
         sample_rate: src.sample_rate,
         channels: src.channels.max(1),
-        valid_bits: req_bits,
-        container_bits: if req_bits <= 16 { 16 } else { 32 },
+        valid_bits: req_bits.min(container_bits),
+        container_bits,
         sample_type: SampleType::Int,
     };
 

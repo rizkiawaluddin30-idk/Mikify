@@ -387,6 +387,11 @@ private class MikifyMediaBridge(
     return usbAudio.activeBitDepth
   }
 
+  @JavascriptInterface
+  fun getUsbActiveBytesPerSample(): Int {
+    return usbAudio.activeBytesPerSample
+  }
+
   private fun loadBitmap(url: String): Bitmap? {
     if (url.isBlank()) return null
     return try {
