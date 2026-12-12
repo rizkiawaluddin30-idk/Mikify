@@ -236,11 +236,14 @@ class AppStore {
           onChunk.onmessage = (bytes) => {
             const u8 = new Uint8Array(bytes);
             let bin = '';
-            for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+            const step = 8192;
+            for (let i = 0; i < u8.length; i += step) {
+              bin += String.fromCharCode(...u8.subarray(i, i + step));
+            }
             bridge.writeUsbPcmBase64?.(btoa(bin));
           };
           const targetBits = bridge.getUsbActiveBitDepth?.() || track.bitDepth || 16;
-          await tauriInvoke('decode_local_for_usb', {
+          void tauriInvoke('decode_local_for_usb', {
             path: track.path,
             targetBitDepth: targetBits,
             onChunk,

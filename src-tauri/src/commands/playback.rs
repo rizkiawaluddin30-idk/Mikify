@@ -363,6 +363,7 @@ pub async fn decode_local_for_usb(
                         if on_chunk.send(scratch.out_bytes.clone()).is_err() {
                             break;
                         }
+                        std::thread::sleep(std::time::Duration::from_millis(18));
                     }
                 }
                 Ok(None) | Err(_) => break,
