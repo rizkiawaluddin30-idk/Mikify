@@ -203,3 +203,20 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_mikify_player_UsbAudioNative_nativeGetPlayedFrames(JNIEnv*, jobject) {
     return static_cast<jlong>(g_played_frames.load(std::memory_order_relaxed));
 }
+
+extern "C" int mikify_usb_is_running() {
+    return g_running.load(std::memory_order_acquire) ? 1 : 0;
+}
+
+extern "C" int mikify_usb_write_pcm(const uint8_t* data, int length) {
+    if (!g_running.load(std::memory_order_acquire) || !data || length <= 0) return 0;
+    size_t avail = ring_available_write();
+    size_t to_write = (static_cast<size_t>(length) <= avail) ? static_cast<size_t>(length) : avail;
+    if (to_write == 0) return 0;
+    size_t w = g_write_pos.load(std::memory_order_relaxed);
+    for (size_t i = 0; i < to_write; ++i) {
+        g_ring[(w + i) % RING_CAPACITY] = data[i];
+    }
+    g_write_pos.store((w + to_write) % RING_CAPACITY, std::memory_order_release);
+    return static_cast<int>(to_write);
+}

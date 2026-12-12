@@ -327,17 +327,24 @@ pub fn update_media_session(
     Ok(())
 }
 
+static ANDROID_USB_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 #[tauri::command]
-pub async fn decode_local_for_usb(
+pub fn stop_android_usb_playback() {
+    ANDROID_USB_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub async fn start_android_usb_playback(
     path: String,
     target_bit_depth: Option<u16>,
-    on_chunk: tauri::ipc::Channel<Vec<u8>>,
 ) -> Result<mikify_audio::SourceFormat, String> {
     use mikify_audio::decoder::AudioDecoderSession;
     use mikify_audio::dsp::DspProcessor;
     use mikify_audio::pcm::{adapt_pcm, PcmScratch};
     use mikify_audio::{AudioFormat, SampleType};
 
+    let gen = ANDROID_USB_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     let mut decoder = AudioDecoderSession::open(std::path::Path::new(&path))
         .map_err(|e| format!("Decoder open failed: {e}"))?;
     let src = decoder.source_format().clone();
@@ -352,24 +359,74 @@ pub async fn decode_local_for_usb(
         sample_type: SampleType::Int,
     };
 
-    tokio::task::spawn_blocking(move || {
-        let mut scratch = PcmScratch::default();
-        let mut dsp = DspProcessor::new(src.sample_rate, src.channels.max(1) as usize);
-        loop {
-            match decoder.next_decoded() {
-                Ok(Some(buf)) => {
-                    adapt_pcm(&buf, src.sample_rate, src.bits_per_sample, &target_fmt, &mut dsp, &mut scratch);
-                    if !scratch.out_bytes.is_empty() {
-                        if on_chunk.send(scratch.out_bytes.clone()).is_err() {
-                            break;
-                        }
-                        std::thread::sleep(std::time::Duration::from_millis(18));
-                    }
-                }
-                Ok(None) | Err(_) => break,
-            }
+    #[cfg(target_os = "android")]
+    {
+        type WriteFn = unsafe extern "C" fn(*const u8, std::os::raw::c_int) -> std::os::raw::c_int;
+        type RunningFn = unsafe extern "C" fn() -> std::os::raw::c_int;
+        extern "C" {
+            fn dlopen(
+                filename: *const std::os::raw::c_char,
+                flags: std::os::raw::c_int,
+            ) -> *mut std::ffi::c_void;
+            fn dlsym(
+                handle: *mut std::ffi::c_void,
+                symbol: *const std::os::raw::c_char,
+            ) -> *mut std::ffi::c_void;
         }
-    });
+
+        let handle = unsafe { dlopen(c"libmikify_usb_audio.so".as_ptr(), 1) };
+        if handle.is_null() {
+            return Err("libmikify_usb_audio.so not loaded".into());
+        }
+        let write_ptr = unsafe { dlsym(handle, c"mikify_usb_write_pcm".as_ptr()) };
+        let run_ptr = unsafe { dlsym(handle, c"mikify_usb_is_running".as_ptr()) };
+        if write_ptr.is_null() || run_ptr.is_null() {
+            return Err("USB audio symbols missing".into());
+        }
+        let write_pcm: WriteFn = unsafe { std::mem::transmute(write_ptr) };
+        let is_running: RunningFn = unsafe { std::mem::transmute(run_ptr) };
+
+        std::thread::spawn(move || {
+            let mut scratch = PcmScratch::default();
+            let mut dsp = DspProcessor::new(src.sample_rate, src.channels.max(1) as usize);
+            while ANDROID_USB_GEN.load(std::sync::atomic::Ordering::SeqCst) == gen {
+                match decoder.next_decoded() {
+                    Ok(Some(buf)) => {
+                        adapt_pcm(
+                            &buf,
+                            src.sample_rate,
+                            src.bits_per_sample,
+                            &target_fmt,
+                            &mut dsp,
+                            &mut scratch,
+                        );
+                        let mut offset = 0usize;
+                        let total = scratch.out_bytes.len();
+                        while offset < total
+                            && ANDROID_USB_GEN.load(std::sync::atomic::Ordering::SeqCst) == gen
+                        {
+                            if unsafe { is_running() } == 0 {
+                                return;
+                            }
+                            let ptr = unsafe { scratch.out_bytes.as_ptr().add(offset) };
+                            let written = unsafe {
+                                write_pcm(ptr, (total - offset) as std::os::raw::c_int)
+                            };
+                            if written > 0 {
+                                offset += written as usize;
+                            } else {
+                                std::thread::sleep(std::time::Duration::from_millis(2));
+                            }
+                        }
+                    }
+                    Ok(None) | Err(_) => break,
+                }
+            }
+        });
+    }
+
+    #[cfg(not(target_os = "android"))]
+    let _ = (gen, decoder, target_fmt);
 
     Ok(src)
 }
