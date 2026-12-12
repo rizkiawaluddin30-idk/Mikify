@@ -98,6 +98,15 @@ private class MikifyMediaBridge(
         ACTION_PREV -> dispatchAction("prev")
         ACTION_TOGGLE -> dispatchAction("toggle")
         ACTION_NEXT -> dispatchAction("next")
+        UsbAudioHelper.ACTION_USB_PERMISSION -> {
+          val granted = intent.getBooleanExtra(android.hardware.usb.UsbManager.EXTRA_PERMISSION_GRANTED, false)
+          dispatchJs("window.__mikifyUsbPermission && window.__mikifyUsbPermission($granted);")
+        }
+        android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+          usbAudio.findAudioDac()?.let { dev ->
+            if (!usbAudio.hasPermission(dev)) usbAudio.requestPermission(dev)
+          }
+        }
       }
     }
   }
@@ -128,6 +137,8 @@ private class MikifyMediaBridge(
       addAction(ACTION_PREV)
       addAction(ACTION_TOGGLE)
       addAction(ACTION_NEXT)
+      addAction(UsbAudioHelper.ACTION_USB_PERMISSION)
+      addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       activity.registerReceiver(actionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)

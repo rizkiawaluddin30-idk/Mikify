@@ -304,6 +304,14 @@ class AppStore {
       (window as any).__mikifyLocalError = (msg: string) => {
         this.toast(msg, 'error');
       };
+      (window as any).__mikifyUsbPermission = (granted: boolean) => {
+        if (granted) {
+          this.toast('USB DAC connected — switching to Bit-Perfect', 'success');
+          if (this.playback.track) {
+            void this.playAndroidLocalTrack(this.playback.track);
+          }
+        }
+      };
     }
     try {
       const [overview, playback, queue, devices, pipeline, settings, playlists, favorites] =
