@@ -163,7 +163,7 @@
     </div>
 
     {#if youtube.active}
-      <div class="fixed -left-[9999px] top-0 w-[200px] h-[200px] pointer-events-none opacity-0" aria-hidden="true">
+      <div class="fixed bottom-0 right-0 w-[1px] h-[1px] pointer-events-none opacity-[0.01]" aria-hidden="true">
         <div id="mikify-yt-player"></div>
       </div>
     {/if}

@@ -206,54 +206,6 @@ class AppStore {
   private async playAndroidLocalTrack(track: Track) {
     const bridge = this.androidAudio;
     if (!bridge) return;
-    try {
-      const infoRaw = bridge.getUsbDacInfo?.();
-      const info = infoRaw ? JSON.parse(infoRaw) : { connected: false };
-      if (info.connected && info.permitted && bridge.startUsbStream) {
-        const started = bridge.startUsbStream(
-          track.sampleRate || 48000,
-          track.channels || 2,
-          track.bitDepth || 16,
-        );
-        if (started) {
-          this.playback = { ...this.playback, status: 'playing', durationMs: track.durationMs };
-          this.pipeline = {
-            ...this.pipeline,
-            state: 'bitPerfectVerified',
-            deviceName: `${info.name} (USB Direct)`,
-            shareMode: 'exclusive',
-            output: {
-              sampleRate: track.sampleRate || 48000,
-              channels: track.channels || 2,
-              validBits: track.bitDepth || 16,
-              containerBits: (track.bitDepth || 16) <= 16 ? 16 : 32,
-              sampleType: 'int',
-            },
-          };
-          this.syncAndroidLocalMetadata(track, true);
-
-          const onChunk = new Channel<number[]>();
-          onChunk.onmessage = (bytes) => {
-            const u8 = new Uint8Array(bytes);
-            let bin = '';
-            const step = 8192;
-            for (let i = 0; i < u8.length; i += step) {
-              bin += String.fromCharCode(...u8.subarray(i, i + step));
-            }
-            bridge.writeUsbPcmBase64?.(btoa(bin));
-          };
-          const targetBits = bridge.getUsbActiveBitDepth?.() || track.bitDepth || 16;
-          void tauriInvoke('decode_local_for_usb', {
-            path: track.path,
-            targetBitDepth: targetBits,
-            onChunk,
-          });
-          return;
-        }
-      }
-    } catch {
-      // fall back to MediaPlayer
-    }
     bridge.stopUsbStream?.();
     bridge.playLocal(track.path);
     this.pipeline = {
