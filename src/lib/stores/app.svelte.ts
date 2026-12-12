@@ -207,50 +207,6 @@ class AppStore {
     const bridge = this.androidAudio;
     if (!bridge) return;
     void tauriInvoke('stop_android_usb_playback').catch(() => {});
-    try {
-      const infoRaw = bridge.getUsbDacInfo?.();
-      const info = infoRaw ? JSON.parse(infoRaw) : { connected: false };
-      if (info.connected && info.permitted && bridge.startUsbStream) {
-        const sr = track.sampleRate || 48000;
-        const ch = track.channels || 2;
-        const bits = track.bitDepth || 16;
-        if (bridge.startUsbStream(sr, ch, bits)) {
-          const targetBits = bridge.getUsbActiveBitDepth?.() || bits;
-          const targetBytes = bridge.getUsbActiveBytesPerSample?.() || (targetBits <= 16 ? 2 : 4);
-          await tauriInvoke('start_android_usb_playback', {
-            path: track.path,
-            targetBitDepth: targetBits,
-            targetBytesPerSample: targetBytes,
-          });
-          this.playback = { ...this.playback, status: 'playing', durationMs: track.durationMs };
-          this.pipeline = {
-            ...this.pipeline,
-            state: 'bitPerfectVerified',
-            deviceName: `${info.name} (USB Direct)`,
-            shareMode: 'exclusive',
-            source: {
-              codec: track.codec,
-              sampleRate: sr,
-              bitsPerSample: bits,
-              sampleFormat: `${bits}-bit`,
-              channels: ch,
-              lossless: ['FLAC', 'WAV', 'ALAC'].includes(track.codec.toUpperCase()),
-            },
-            output: {
-              sampleRate: sr,
-              channels: ch,
-              validBits: targetBits,
-              containerBits: targetBits <= 16 ? 16 : 32,
-              sampleType: 'int',
-            },
-          };
-          this.syncAndroidLocalMetadata(track, true);
-          return;
-        }
-      }
-    } catch {
-      // fall back to MediaPlayer
-    }
     bridge.stopUsbStream?.();
     bridge.playLocal(track.path);
     this.pipeline = {
