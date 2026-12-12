@@ -1,6 +1,7 @@
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { invoke, isTauri } from '../services/ipc';
 import { applyTheme, extractColorsFromUrl } from '../utils/color';
+import { clearSystemMediaSession, syncSystemMediaSession } from '../utils/mediaSession';
 import { app } from './app.svelte';
 
 export interface YoutubeTrack {
@@ -125,8 +126,28 @@ class YoutubeStore {
               this.paused = false;
               const d = ev.target.getDuration?.() ?? 0;
               if (d > 0) this.durationMs = Math.round(d * 1000);
+              if (this.currentTrack) {
+                syncSystemMediaSession({
+                  title: this.currentTrack.title,
+                  artist: this.currentTrack.artist,
+                  album: this.currentTrack.album || 'YouTube Music',
+                  artworkUrl: this.currentTrack.thumbnailUrl,
+                  isPlaying: true,
+                  durationMs: this.durationMs,
+                });
+              }
             } else if (st === YT.PlayerState.PAUSED) {
               this.paused = true;
+              if (this.currentTrack) {
+                syncSystemMediaSession({
+                  title: this.currentTrack.title,
+                  artist: this.currentTrack.artist,
+                  album: this.currentTrack.album || 'YouTube Music',
+                  artworkUrl: this.currentTrack.thumbnailUrl,
+                  isPlaying: false,
+                  durationMs: this.durationMs,
+                });
+              }
             } else if (st === YT.PlayerState.ENDED) {
               this.paused = true;
               void this.next();
@@ -236,6 +257,7 @@ class YoutubeStore {
     this.active = false;
     this.paused = true;
     this.positionMs = 0;
+    clearSystemMediaSession();
   }
 }
 

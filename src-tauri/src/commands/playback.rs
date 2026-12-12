@@ -299,3 +299,30 @@ pub async fn clear_queue(app: AppHandle, state: State<'_, AppState>) -> Result<(
     let _ = app.emit("queue_changed", q.snapshot());
     Ok(())
 }
+
+#[tauri::command]
+pub fn update_media_session(
+    state: State<'_, AppState>,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    cover_url: Option<String>,
+    is_playing: bool,
+    duration_ms: Option<u64>,
+) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        crate::media_controls::update_smtc_custom(
+            &state,
+            title.as_deref(),
+            artist.as_deref(),
+            album.as_deref(),
+            cover_url.as_deref(),
+            is_playing,
+            duration_ms,
+        );
+    }
+    #[cfg(not(desktop))]
+    let _ = (state, title, artist, album, cover_url, is_playing, duration_ms);
+    Ok(())
+}

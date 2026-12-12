@@ -12,6 +12,9 @@
   import Toasts from './lib/components/Toasts.svelte';
   import { app } from './lib/stores/app.svelte';
   import { youtube } from './lib/stores/youtube.svelte';
+  import { listen as tauriListen } from '@tauri-apps/api/event';
+  import { isTauri } from './lib/services/ipc';
+  import { registerMediaSessionHandlers } from './lib/utils/mediaSession';
   import AlbumDetailView from './lib/views/AlbumDetailView.svelte';
   import AlbumsView from './lib/views/AlbumsView.svelte';
   import ArtistDetailView from './lib/views/ArtistDetailView.svelte';
@@ -62,6 +65,45 @@
 
   onMount(() => {
     void app.init();
+    const handlers = {
+      onPlay: () => {
+        if (youtube.active) {
+          if (youtube.paused) youtube.togglePlay();
+        } else {
+          void app.togglePlay();
+        }
+      },
+      onPause: () => {
+        if (youtube.active) {
+          if (!youtube.paused) youtube.togglePlay();
+        } else {
+          void app.togglePlay();
+        }
+      },
+      onToggle: () => {
+        if (youtube.active) youtube.togglePlay();
+        else void app.togglePlay();
+      },
+      onNext: () => {
+        if (youtube.active) void youtube.next();
+        else void app.next();
+      },
+      onPrev: () => {
+        if (youtube.active) void youtube.prev();
+        else void app.prev();
+      },
+    };
+    registerMediaSessionHandlers(handlers);
+    if (isTauri()) {
+      void tauriListen<string>('media_control_action', (ev) => {
+        const action = ev.payload;
+        if (action === 'play') handlers.onPlay();
+        else if (action === 'pause') handlers.onPause();
+        else if (action === 'toggle') handlers.onToggle();
+        else if (action === 'next') handlers.onNext();
+        else if (action === 'prev') handlers.onPrev();
+      });
+    }
   });
 
   onDestroy(() => {
