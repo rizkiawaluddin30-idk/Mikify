@@ -179,7 +179,7 @@
       </button>
       <button
         type="button"
-        onclick={() => (isYt ? void youtube.prev() : app.prev())}
+        onclick={() => void app.prev()}
         class="p-1.5 rounded-lg text-text-secondary hover:text-white cursor-pointer"
         title="Previous"
       >
@@ -199,7 +199,7 @@
       </button>
       <button
         type="button"
-        onclick={() => (isYt ? void youtube.next() : app.next())}
+        onclick={() => void app.next()}
         class="p-1.5 rounded-lg text-text-secondary hover:text-white cursor-pointer"
         title="Next"
       >

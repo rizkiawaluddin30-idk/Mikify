@@ -29,11 +29,18 @@
   let displayAlbum = $derived(isYt ? (ytTrack?.album || 'YouTube Music') : track?.albumTitle);
   let duration = $derived(isYt ? youtube.durationMs : (app.playback.durationMs || track?.durationMs || 0));
   let position = $derived(isYt ? youtube.positionMs : app.interpolatedPositionMs);
+  let seekDraft = $state<number | null>(null);
+  let displayPosition = $derived(seekDraft ?? position);
   let isPlaying = $derived(isYt ? !youtube.paused : app.playback.status === 'playing');
-  let progressPct = $derived(duration > 0 ? Math.min(100, (position / duration) * 100) : 0);
+  let progressPct = $derived(duration > 0 ? Math.min(100, (displayPosition / duration) * 100) : 0);
 
   function onSeekInput(e: Event) {
-    const val = Number((e.target as HTMLInputElement).value);
+    seekDraft = Number((e.currentTarget as HTMLInputElement).value);
+  }
+
+  function onSeekCommit(e: Event) {
+    const val = Number((e.currentTarget as HTMLInputElement).value);
+    seekDraft = null;
     if (isYt) youtube.seek(val);
     else void app.seek(val);
   }
@@ -215,14 +222,15 @@
               type="range"
               min="0"
               max={duration || 1}
-              value={position}
+              value={displayPosition}
               oninput={onSeekInput}
+              onchange={onSeekCommit}
               class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               aria-label="Seek"
             />
           </div>
           <div class="flex items-center justify-between text-[11px] text-text-muted tabular-nums">
-            <span>{formatDuration(position)}</span>
+            <span>{formatDuration(displayPosition)}</span>
             <span>{formatDuration(duration)}</span>
           </div>
         </div>
@@ -242,7 +250,7 @@
 
           <button
             type="button"
-            onclick={() => (isYt ? void youtube.prev() : app.prev())}
+            onclick={() => void app.prev()}
             class="p-2.5 rounded-full bg-white/6 hover:bg-white/12 text-text-primary cursor-pointer"
             title="Previous"
           >
@@ -264,7 +272,7 @@
 
           <button
             type="button"
-            onclick={() => (isYt ? void youtube.next() : app.next())}
+            onclick={() => void app.next()}
             class="p-2.5 rounded-full bg-white/6 hover:bg-white/12 text-text-primary cursor-pointer"
             title="Next"
           >

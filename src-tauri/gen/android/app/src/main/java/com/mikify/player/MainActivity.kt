@@ -1,42 +1,54 @@
 package com.mikify.player
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.hardware.usb.UsbManager
 import android.media.AudioAttributes
-import android.media.MediaMetadata
 import android.media.MediaPlayer
-import android.media.session.MediaSession
-import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.util.Base64
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import java.net.URL
-import java.util.concurrent.Executors
 
 class MainActivity : TauriActivity() {
   private var mediaBridge: MikifyMediaBridge? = null
   private var wryWebView: WebView? = null
+  private var backCallback: OnBackPressedCallback? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     requestRuntimePermissionsIfNeeded()
+    val cb = object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        val wv = wryWebView
+        if (wv == null) {
+          isEnabled = false
+          onBackPressedDispatcher.onBackPressed()
+          return
+        }
+        wv.evaluateJavascript("(function(){ return (window.__mikifyHandleBack && window.__mikifyHandleBack()) ? '1' : '0'; })()") { result ->
+          if (result != "\"1\"") {
+            isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+          }
+        }
+      }
+    }
+    backCallback = cb
+    onBackPressedDispatcher.addCallback(this, cb)
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -50,8 +62,24 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    backCallback?.isEnabled = true
     wryWebView?.onResume()
     wryWebView?.resumeTimers()
+  }
+
+  override fun onPause() {
+    super.onPause()
+    if (MikifyPlaybackService.isPlayingActive) {
+      wryWebView?.onResume()
+      wryWebView?.resumeTimers()
+    }
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (MikifyPlaybackService.isPlayingActive) {
+      wryWebView?.resumeTimers()
+    }
   }
 
   override fun onDestroy() {
@@ -84,36 +112,25 @@ private class MikifyMediaBridge(
   private val activity: MainActivity,
   private val webView: WebView,
 ) {
-  companion object {
-    private const val CHANNEL_ID = "mikify_playback"
-    private const val NOTIF_ID = 4201
-    private const val ACTION_PREV = "com.mikify.player.ACTION_PREV"
-    private const val ACTION_TOGGLE = "com.mikify.player.ACTION_TOGGLE"
-    private const val ACTION_NEXT = "com.mikify.player.ACTION_NEXT"
-  }
-
-  private val notifManager =
-    activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-  private val executor = Executors.newSingleThreadExecutor()
-  private val mediaSession: MediaSession = MediaSession(activity, "MikifyMediaSession")
   private var mediaPlayer: MediaPlayer? = null
   private val usbAudio = UsbAudioHelper(activity)
-  private var lastArtworkUrl: String = ""
-  private var lastBitmap: Bitmap? = null
 
-  private val actionReceiver = object : BroadcastReceiver() {
+  private val usbReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       when (intent?.action) {
-        ACTION_PREV -> dispatchAction("prev")
-        ACTION_TOGGLE -> dispatchAction("toggle")
-        ACTION_NEXT -> dispatchAction("next")
         UsbAudioHelper.ACTION_USB_PERMISSION -> {
-          val granted = intent.getBooleanExtra(android.hardware.usb.UsbManager.EXTRA_PERMISSION_GRANTED, false)
+          val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
           dispatchJs("window.__mikifyUsbPermission && window.__mikifyUsbPermission($granted);")
         }
-        android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+        UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
           usbAudio.findAudioDac()?.let { dev ->
             if (!usbAudio.hasPermission(dev)) usbAudio.requestPermission(dev)
+          }
+        }
+        UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+          if (usbAudio.isStreamActive) {
+            usbAudio.closeStream()
+            dispatchJs("window.__mikifyUsbDetached && window.__mikifyUsbDetached();")
           }
         }
       }
@@ -121,45 +138,29 @@ private class MikifyMediaBridge(
   }
 
   init {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val channel = NotificationChannel(
-        CHANNEL_ID,
-        "Mikify Playback",
-        NotificationManager.IMPORTANCE_LOW,
-      ).apply {
-        setShowBadge(false)
-        setSound(null, null)
-      }
-      notifManager.createNotificationChannel(channel)
+    MikifyPlaybackService.onMediaAction = { action ->
+      dispatchJs("window.__mikifyMediaAction && window.__mikifyMediaAction('$action');")
     }
-
-    mediaSession.setCallback(object : MediaSession.Callback() {
-      override fun onPlay() = dispatchAction("play")
-      override fun onPause() = dispatchAction("pause")
-      override fun onSkipToNext() = dispatchAction("next")
-      override fun onSkipToPrevious() = dispatchAction("prev")
-      override fun onStop() = dispatchAction("pause")
-    })
-    mediaSession.isActive = true
+    MikifyPlaybackService.onYtBgEvent = { script ->
+      dispatchJs(script)
+    }
 
     val filter = IntentFilter().apply {
-      addAction(ACTION_PREV)
-      addAction(ACTION_TOGGLE)
-      addAction(ACTION_NEXT)
       addAction(UsbAudioHelper.ACTION_USB_PERMISSION)
-      addAction(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED)
+      addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+      addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      activity.registerReceiver(actionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+      activity.registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
     } else {
       @Suppress("UnspecifiedRegisterReceiverFlag")
-      activity.registerReceiver(actionReceiver, filter)
+      activity.registerReceiver(usbReceiver, filter)
     }
   }
 
-  private fun dispatchAction(action: String) {
+  private fun dispatchJs(script: String) {
     activity.runOnUiThread {
-      webView.evaluateJavascript("window.__mikifyMediaAction && window.__mikifyMediaAction('$action');", null)
+      webView.evaluateJavascript(script, null)
     }
   }
 
@@ -171,56 +172,90 @@ private class MikifyMediaBridge(
     artworkUrl: String,
     isPlaying: Boolean,
     durationMs: Long,
+    isWebAudio: Boolean,
+    positionMs: Long,
   ) {
-    executor.execute {
-      if (artworkUrl != lastArtworkUrl) {
-        lastArtworkUrl = artworkUrl
-        lastBitmap = loadBitmap(artworkUrl)
-      }
-      val bmp = lastBitmap
-
-      val metaBuilder = MediaMetadata.Builder()
-        .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-        .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-        .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
-      if (durationMs > 0) {
-        metaBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs)
-      }
-      if (bmp != null) {
-        metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, bmp)
-      }
-      mediaSession.setMetadata(metaBuilder.build())
-
-      val stateCode = if (isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
-      val actions = PlaybackState.ACTION_PLAY or
-        PlaybackState.ACTION_PAUSE or
-        PlaybackState.ACTION_PLAY_PAUSE or
-        PlaybackState.ACTION_SKIP_TO_NEXT or
-        PlaybackState.ACTION_SKIP_TO_PREVIOUS
-      val pbState = PlaybackState.Builder()
-        .setActions(actions)
-        .setState(stateCode, PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (isPlaying) 1.0f else 0.0f)
-        .build()
-      mediaSession.setPlaybackState(pbState)
-
-      postNotification(title, artist, bmp, isPlaying)
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_UPDATE
+      putExtra(MikifyPlaybackService.EXTRA_TITLE, title)
+      putExtra(MikifyPlaybackService.EXTRA_ARTIST, artist)
+      putExtra(MikifyPlaybackService.EXTRA_ALBUM, album)
+      putExtra(MikifyPlaybackService.EXTRA_ARTWORK, artworkUrl)
+      putExtra(MikifyPlaybackService.EXTRA_IS_PLAYING, isPlaying)
+      putExtra(MikifyPlaybackService.EXTRA_DURATION_MS, durationMs)
+      putExtra(MikifyPlaybackService.EXTRA_IS_WEB_AUDIO, isWebAudio)
+      putExtra(MikifyPlaybackService.EXTRA_POSITION_MS, positionMs)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      activity.startForegroundService(intent)
+    } else {
+      activity.startService(intent)
     }
   }
 
   @JavascriptInterface
   fun clear() {
-    executor.execute {
-      val pbState = PlaybackState.Builder()
-        .setState(PlaybackState.STATE_STOPPED, 0L, 0.0f)
-        .build()
-      mediaSession.setPlaybackState(pbState)
-      notifManager.cancel(NOTIF_ID)
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_STOP
+    }
+    activity.startService(intent)
+  }
+
+  @JavascriptInterface
+  fun pickMusicFolder() {
+    activity.runOnUiThread {
+      val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+        addFlags(
+          Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+        )
+      }
+      activity.launchActivityForResult(intent) { result ->
+        if (result?.resultCode == Activity.RESULT_OK) {
+          val uri = result.data?.data
+          if (uri != null) {
+            try {
+              activity.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+              )
+            } catch (_: Exception) {
+            }
+            val resolved = resolveTreeUriToPath(uri)
+            if (resolved != null) {
+              val escaped = resolved.replace("\\", "\\\\").replace("'", "\\'")
+              dispatchJs("window.__mikifyFolderPicked && window.__mikifyFolderPicked('$escaped');")
+            } else {
+              dispatchJs("window.__mikifyFolderPickError && window.__mikifyFolderPickError('Selected folder path could not be resolved.');")
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private fun resolveTreeUriToPath(uri: Uri): String? {
+    return try {
+      val docId = DocumentsContract.getTreeDocumentId(uri)
+      val parts = docId.split(":")
+      val volume = parts.getOrNull(0) ?: return null
+      val rel = parts.getOrNull(1) ?: ""
+      if (volume.equals("primary", ignoreCase = true)) {
+        val base = Environment.getExternalStorageDirectory().absolutePath
+        if (rel.isEmpty()) base else "$base/$rel"
+      } else {
+        if (rel.isEmpty()) "/storage/$volume" else "/storage/$volume/$rel"
+      }
+    } catch (_: Exception) {
+      null
     }
   }
 
   fun release() {
+    MikifyPlaybackService.onMediaAction = null
+    MikifyPlaybackService.onYtBgEvent = null
     try {
-      activity.unregisterReceiver(actionReceiver)
+      activity.unregisterReceiver(usbReceiver)
     } catch (_: Exception) {
     }
     try {
@@ -231,15 +266,6 @@ private class MikifyMediaBridge(
     try {
       usbAudio.closeStream()
     } catch (_: Exception) {
-    }
-    mediaSession.isActive = false
-    mediaSession.release()
-    executor.shutdownNow()
-  }
-
-  private fun dispatchJs(script: String) {
-    activity.runOnUiThread {
-      webView.evaluateJavascript(script, null)
     }
   }
 
@@ -353,23 +379,34 @@ private class MikifyMediaBridge(
     if (!permitted) {
       usbAudio.requestPermission(dev)
     }
-    return "{\"connected\":true,\"permitted\":$permitted,\"name\":\"$name\",\"activeSampleRate\":${usbAudio.activeSampleRate},\"activeBitDepth\":${usbAudio.activeBitDepth}}"
+    val dbg = usbAudio.lastDebugInfo.replace("\"", "'")
+    return "{\"connected\":true,\"permitted\":$permitted,\"name\":\"$name\",\"activeSampleRate\":${usbAudio.activeSampleRate},\"activeBitDepth\":${usbAudio.activeBitDepth},\"verified\":${usbAudio.sampleRateVerified},\"debug\":\"$dbg\"}"
   }
 
   @JavascriptInterface
   fun startUsbStream(sampleRate: Int, channels: Int, bitDepth: Int): Boolean {
-    stopLocal()
+    try {
+      mediaPlayer?.stop()
+      mediaPlayer?.release()
+      mediaPlayer = null
+    } catch (_: Exception) {
+    }
     return usbAudio.openStream(sampleRate, channels, bitDepth)
   }
 
   @JavascriptInterface
-  fun writeUsbPcmBase64(b64: String): Int {
-    return try {
-      val bytes = Base64.decode(b64, Base64.DEFAULT)
-      usbAudio.writePcm(bytes, bytes.size)
-    } catch (_: Exception) {
-      0
-    }
+  fun pauseUsbStream() {
+    usbAudio.setPaused(true)
+  }
+
+  @JavascriptInterface
+  fun resumeUsbStream() {
+    usbAudio.setPaused(false)
+  }
+
+  @JavascriptInterface
+  fun flushUsbStream() {
+    usbAudio.flush()
   }
 
   @JavascriptInterface
@@ -378,73 +415,73 @@ private class MikifyMediaBridge(
   }
 
   @JavascriptInterface
-  fun getUsbPlayedFrames(): Long {
-    return usbAudio.getPlayedFrames()
-  }
+  fun isUsbStreamActive(): Boolean = usbAudio.isStreamActive
 
   @JavascriptInterface
-  fun getUsbActiveBitDepth(): Int {
-    return usbAudio.activeBitDepth
-  }
+  fun isUsbSampleRateVerified(): Boolean = usbAudio.sampleRateVerified
 
   @JavascriptInterface
-  fun getUsbActiveBytesPerSample(): Int {
-    return usbAudio.activeBytesPerSample
-  }
+  fun getUsbPlayedFrames(): Long = usbAudio.getPlayedFrames()
 
-  private fun loadBitmap(url: String): Bitmap? {
-    if (url.isBlank()) return null
-    return try {
-      if (url.startsWith("http://") || url.startsWith("https://")) {
-        URL(url).openStream().use { BitmapFactory.decodeStream(it) }
-      } else {
-        val path = url.removePrefix("file:///").removePrefix("file://")
-        BitmapFactory.decodeFile(path)
-      }
-    } catch (_: Exception) {
-      null
+  @JavascriptInterface
+  fun getUsbActiveBitDepth(): Int = usbAudio.activeBitDepth
+
+  @JavascriptInterface
+  fun getUsbActiveBytesPerSample(): Int = usbAudio.activeBytesPerSample
+
+  @JavascriptInterface
+  fun ytPlay(videoId: String, volumePercent: Int) {
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_YT_PLAY
+      putExtra(MikifyPlaybackService.EXTRA_VIDEO_ID, videoId)
+      putExtra(MikifyPlaybackService.EXTRA_VOLUME, volumePercent)
     }
-  }
-
-  @SuppressLint("LaunchActivityFromNotification")
-  private fun postNotification(title: String, artist: String, bmp: Bitmap?, isPlaying: Boolean) {
-    val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    val launchIntent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
-    val contentIntent = PendingIntent.getActivity(activity, 0, launchIntent, flags)
-
-    val prevIntent = PendingIntent.getBroadcast(activity, 1, Intent(ACTION_PREV).setPackage(activity.packageName), flags)
-    val toggleIntent = PendingIntent.getBroadcast(activity, 2, Intent(ACTION_TOGGLE).setPackage(activity.packageName), flags)
-    val nextIntent = PendingIntent.getBroadcast(activity, 3, Intent(ACTION_NEXT).setPackage(activity.packageName), flags)
-
-    val toggleIcon = if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-    val toggleLabel = if (isPlaying) "Pause" else "Play"
-
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(activity, CHANNEL_ID)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      activity.startForegroundService(intent)
     } else {
-      @Suppress("DEPRECATION")
-      Notification.Builder(activity)
+      activity.startService(intent)
     }
+  }
 
-    builder
-      .setSmallIcon(R.mipmap.ic_launcher_foreground)
-      .setContentTitle(title)
-      .setContentText(artist)
-      .setContentIntent(contentIntent)
-      .setOngoing(isPlaying)
-      .setOnlyAlertOnce(true)
-      .setVisibility(Notification.VISIBILITY_PUBLIC)
-      .addAction(Notification.Action.Builder(android.R.drawable.ic_media_previous, "Previous", prevIntent).build())
-      .addAction(Notification.Action.Builder(toggleIcon, toggleLabel, toggleIntent).build())
-      .addAction(Notification.Action.Builder(android.R.drawable.ic_media_next, "Next", nextIntent).build())
-      .style = Notification.MediaStyle()
-      .setMediaSession(mediaSession.sessionToken)
-      .setShowActionsInCompactView(0, 1, 2)
-
-    if (bmp != null) {
-      builder.setLargeIcon(bmp)
+  @JavascriptInterface
+  fun ytPause() {
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_YT_PAUSE
     }
+    activity.startService(intent)
+  }
 
-    notifManager.notify(NOTIF_ID, builder.build())
+  @JavascriptInterface
+  fun ytResume() {
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_YT_RESUME
+    }
+    activity.startService(intent)
+  }
+
+  @JavascriptInterface
+  fun ytSeek(ms: Int) {
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_YT_SEEK
+      putExtra(MikifyPlaybackService.EXTRA_SEEK_MS, ms)
+    }
+    activity.startService(intent)
+  }
+
+  @JavascriptInterface
+  fun ytSetVolume(volumePercent: Int) {
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_YT_VOLUME
+      putExtra(MikifyPlaybackService.EXTRA_VOLUME, volumePercent)
+    }
+    activity.startService(intent)
+  }
+
+  @JavascriptInterface
+  fun ytStop() {
+    val intent = Intent(activity, MikifyPlaybackService::class.java).apply {
+      action = MikifyPlaybackService.ACTION_YT_STOP
+    }
+    activity.startService(intent)
   }
 }

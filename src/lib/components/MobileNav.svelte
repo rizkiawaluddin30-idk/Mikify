@@ -12,19 +12,19 @@
   ];
 </script>
 
-<nav class="flex md:hidden items-center gap-1 overflow-x-auto no-scrollbar liquid-glass rounded-2xl py-2 px-2">
+<nav class="grid grid-cols-6 gap-0.5 md:hidden liquid-glass rounded-2xl py-1.5 px-1">
   {#each items as item}
     {@const active = app.route.name === item.route.name}
     {@const Icon = item.icon}
     <button
       type="button"
-      onclick={() => app.navigate(item.route)}
-      class="shrink-0 min-w-[60px] flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] transition-colors {active
+      onclick={() => app.switchTab(item.route)}
+      class="min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-xl text-[10px] leading-tight transition-colors cursor-pointer {active
         ? 'text-[var(--accent)] font-medium bg-white/8'
         : 'text-text-secondary'}"
     >
-      <Icon class="w-5 h-5" strokeWidth={1.8} />
-      <span>{item.label}</span>
+      <Icon class="w-4 h-4 shrink-0" strokeWidth={1.8} />
+      <span class="truncate max-w-full">{item.label}</span>
     </button>
   {/each}
 </nav>

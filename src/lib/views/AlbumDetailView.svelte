@@ -24,11 +24,11 @@
 <div class="p-4 sm:p-6 h-full flex flex-col gap-4 sm:gap-6 overflow-hidden">
   <button
     type="button"
-    onclick={() => app.navigate({ name: 'albums' })}
+    onclick={() => app.goBack()}
     class="flex items-center gap-1.5 text-xs text-text-secondary hover:text-white w-fit cursor-pointer"
   >
     <ArrowLeft class="w-4 h-4" />
-    Back to Albums
+    Back
   </button>
 
   {#if detail}

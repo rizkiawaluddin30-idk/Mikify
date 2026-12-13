@@ -17,11 +17,11 @@
 <div class="p-6 h-full flex flex-col gap-6 overflow-y-auto">
   <button
     type="button"
-    onclick={() => app.navigate({ name: 'artists' })}
+    onclick={() => app.goBack()}
     class="flex items-center gap-1.5 text-xs text-text-secondary hover:text-white w-fit cursor-pointer"
   >
     <ArrowLeft class="w-4 h-4" />
-    Back to Artists
+    Back
   </button>
 
   {#if detail}

@@ -1,83 +1,76 @@
-export interface MobileTheme {
-  id: string;
+export type AppThemeId = 'liquid-glass' | 'classic-black' | 'retro' | 'spotify';
+
+export interface AppTheme {
+  id: AppThemeId;
   name: string;
-  bgBase: string;
-  accent: string;
-  tint1: string;
-  tint2: string;
+  description: string;
+  previewBg: string;
+  previewSurface: string;
+  previewAccent: string;
 }
 
-export const MOBILE_THEMES: MobileTheme[] = [
+export const APP_THEMES: AppTheme[] = [
   {
-    id: 'midnight',
-    name: 'Midnight Glass',
-    bgBase: '#05060a',
-    accent: '#6366f1',
-    tint1: 'rgba(99, 102, 241, 0.22)',
-    tint2: 'rgba(20, 28, 54, 0.55)',
+    id: 'liquid-glass',
+    name: 'Black Liquid Glass',
+    description: 'Deep black with translucent frosted glass and dynamic album glow.',
+    previewBg: '#05060a',
+    previewSurface: '#141624',
+    previewAccent: '#6366f1',
   },
   {
-    id: 'amoled',
-    name: 'AMOLED Black',
-    bgBase: '#000000',
-    accent: '#818cf8',
-    tint1: 'rgba(129, 140, 248, 0.14)',
-    tint2: 'rgba(15, 18, 32, 0.45)',
+    id: 'classic-black',
+    name: 'Classic Black',
+    description: 'Pure black with solid Material You tonal surfaces and crisp borders.',
+    previewBg: '#000000',
+    previewSurface: '#141416',
+    previewAccent: '#a8c7fa',
   },
   {
-    id: 'ocean',
-    name: 'Deep Ocean',
-    bgBase: '#030b14',
-    accent: '#06b6d4',
-    tint1: 'rgba(6, 182, 212, 0.22)',
-    tint2: 'rgba(12, 42, 64, 0.55)',
+    id: 'retro',
+    name: 'Retro',
+    description: '8-bit pixel typography, warm brown surfaces, and rainbow highlights.',
+    previewBg: '#1c120b',
+    previewSurface: '#2c1d12',
+    previewAccent: '#e07a5f',
   },
   {
-    id: 'crimson',
-    name: 'Crimson Velvet',
-    bgBase: '#0d0407',
-    accent: '#f43f5e',
-    tint1: 'rgba(244, 63, 94, 0.22)',
-    tint2: 'rgba(56, 16, 28, 0.55)',
-  },
-  {
-    id: 'emerald',
-    name: 'Emerald Forest',
-    bgBase: '#030d09',
-    accent: '#10b981',
-    tint1: 'rgba(16, 185, 129, 0.22)',
-    tint2: 'rgba(12, 48, 34, 0.55)',
-  },
-  {
-    id: 'aurora',
-    name: 'Violet Aurora',
-    bgBase: '#090512',
-    accent: '#a855f7',
-    tint1: 'rgba(168, 85, 247, 0.22)',
-    tint2: 'rgba(42, 18, 68, 0.55)',
+    id: 'spotify',
+    name: 'Spotify',
+    description: 'Bold #1DB954 green accents on #191414 black and #535353 surfaces.',
+    previewBg: '#191414',
+    previewSurface: '#282828',
+    previewAccent: '#1DB954',
   },
 ];
 
-const STORAGE_KEY = 'mikify_mobile_theme';
+const STORAGE_KEY = 'mikify_theme_v2';
 
-export function getSavedMobileThemeId(): string {
+export function getSavedThemeId(): AppThemeId {
   try {
-    return localStorage.getItem(STORAGE_KEY) || 'midnight';
+    const val = localStorage.getItem(STORAGE_KEY);
+    if (val === 'liquid-glass' || val === 'classic-black' || val === 'retro' || val === 'spotify') {
+      return val;
+    }
   } catch {
-    return 'midnight';
+    // ignore
   }
+  return 'liquid-glass';
 }
 
-export function applyMobileTheme(id: string): void {
-  const theme = MOBILE_THEMES.find((t) => t.id === id) ?? MOBILE_THEMES[0];
+export function applyAppTheme(id: AppThemeId): void {
   try {
-    localStorage.setItem(STORAGE_KEY, theme.id);
+    localStorage.setItem(STORAGE_KEY, id);
   } catch {
-    // ignore storage errors
+    // ignore
   }
+  if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.style.setProperty('--color-bg-base', theme.bgBase);
-  root.style.setProperty('--accent', theme.accent);
-  root.style.setProperty('--bg-tint-1', theme.tint1);
-  root.style.setProperty('--bg-tint-2', theme.tint2);
+  root.setAttribute('data-theme', id);
+  if (id !== 'liquid-glass') {
+    root.style.removeProperty('--color-bg-base');
+    root.style.removeProperty('--accent');
+    root.style.removeProperty('--bg-tint-1');
+    root.style.removeProperty('--bg-tint-2');
+  }
 }

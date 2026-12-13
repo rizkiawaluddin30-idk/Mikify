@@ -1,5 +1,5 @@
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
-import { invoke, isTauri } from '../services/ipc';
+import { isTauri } from '../services/ipc';
 import { applyTheme, extractColorsFromUrl } from '../utils/color';
 import { clearSystemMediaSession, syncSystemMediaSession } from '../utils/mediaSession';
 import { app } from './app.svelte';
@@ -63,6 +63,63 @@ class YoutubeStore {
   private player: any = null;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private containerId = 'mikify-yt-player';
+
+  private get androidYt(): any {
+    if (typeof window === 'undefined') return null;
+    const bridge = (window as any).MikifyMedia;
+    return bridge?.ytPlay ? bridge : null;
+  }
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      (window as any).__mikifyYtBgState = (state: string, posMs: number, durMs: number) => {
+        this.paused = state !== 'playing';
+        if (posMs > 0) this.positionMs = posMs;
+        if (durMs > 0) this.durationMs = durMs;
+        if (this.currentTrack) {
+          syncSystemMediaSession({
+            title: this.currentTrack.title,
+            artist: this.currentTrack.artist,
+            album: this.currentTrack.album || 'YouTube Music',
+            artworkUrl: this.currentTrack.thumbnailUrl,
+            isPlaying: state === 'playing',
+            durationMs: this.durationMs,
+            positionMs: this.positionMs,
+            isWebAudio: true,
+          });
+        }
+      };
+      (window as any).__mikifyYtBgProgress = (posMs: number, durMs: number) => {
+        if (this.active && !this.paused) {
+          this.positionMs = posMs;
+          if (durMs > 0) this.durationMs = durMs;
+        }
+      };
+      (window as any).__mikifyYtBgEnded = () => {
+        this.paused = true;
+        if (app.isMixedQueueActive) {
+          void app.next();
+        } else {
+          void this.next();
+        }
+      };
+      (window as any).__mikifyYtBgError = () => {
+        app.toast('This YouTube track cannot be embedded; skipping…', 'error');
+        void this.next();
+      };
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (this.active && !this.paused && this.player?.playVideo) {
+          setTimeout(() => {
+            if (this.active && !this.paused) {
+              this.player?.playVideo?.();
+            }
+          }, 120);
+        }
+      });
+    }
+  }
 
   setApiKey(key: string) {
     this.apiKey = key.trim();
@@ -135,6 +192,7 @@ class YoutubeStore {
                   artworkUrl: this.currentTrack.thumbnailUrl,
                   isPlaying: true,
                   durationMs: this.durationMs,
+                  isWebAudio: true,
                 });
               }
             } else if (st === YT.PlayerState.PAUSED) {
@@ -147,11 +205,16 @@ class YoutubeStore {
                   artworkUrl: this.currentTrack.thumbnailUrl,
                   isPlaying: false,
                   durationMs: this.durationMs,
+                  isWebAudio: true,
                 });
               }
             } else if (st === YT.PlayerState.ENDED) {
               this.paused = true;
-              void this.next();
+              if (app.isMixedQueueActive) {
+                void app.next();
+              } else {
+                void this.next();
+              }
             }
           },
           onError: () => {
@@ -173,13 +236,11 @@ class YoutubeStore {
     }, 250);
   }
 
-  async playTrack(track: YoutubeTrack, list?: YoutubeTrack[]) {
-    if (typeof window !== 'undefined') {
-      (window as any).MikifyMedia?.stopLocal?.();
+  async playTrack(track: YoutubeTrack, list?: YoutubeTrack[], preserveMixedQueue = false) {
+    if (!preserveMixedQueue) {
+      app.clearMixedQueue();
     }
-    if (app.playback.status === 'playing') {
-      await invoke('pause_playback');
-    }
+    await app.stopLocalForSourceSwitch();
 
     if (list && list.length > 0) {
       this.queue = list;
@@ -209,10 +270,32 @@ class YoutubeStore {
 
     // Wait a microtask so the player container mounts in App.svelte
     await new Promise((r) => setTimeout(r, 20));
+    if (this.androidYt) {
+      syncSystemMediaSession({
+        title: track.title,
+        artist: track.artist,
+        album: track.album || 'YouTube Music',
+        artworkUrl: track.thumbnailUrl,
+        isPlaying: true,
+        durationMs: this.durationMs,
+        positionMs: 0,
+        isWebAudio: true,
+      });
+      this.androidYt.ytPlay(track.videoId, Math.round(app.playback.volume * 100));
+      return;
+    }
     await this.ensurePlayer(track.videoId);
   }
 
   togglePlay() {
+    if (this.androidYt) {
+      if (this.paused) {
+        this.androidYt.ytResume();
+      } else {
+        this.androidYt.ytPause();
+      }
+      return;
+    }
     if (!this.player) return;
     if (this.paused) {
       this.player.playVideo();
@@ -242,19 +325,51 @@ class YoutubeStore {
   }
 
   seek(ms: number) {
-    this.positionMs = ms;
+    const maxMs = this.durationMs > 0 ? this.durationMs : ms;
+    const clamped = Math.max(0, Math.min(ms, maxMs));
+    const prevMs = this.positionMs;
+    this.positionMs = clamped;
+    if (this.androidYt) {
+      this.androidYt.ytSeek(Math.round(clamped));
+      return;
+    }
     if (this.player) {
-      this.player.seekTo(ms / 1000, true);
+      if (Math.abs(clamped - prevMs) > 15000 && this.currentTrack && !this.paused && this.player.loadVideoById) {
+        this.player.loadVideoById({
+          videoId: this.currentTrack.videoId,
+          startSeconds: Math.floor(clamped / 1000),
+        });
+      } else {
+        this.player.seekTo(clamped / 1000, true);
+      }
     }
   }
 
+  stopForSourceSwitch() {
+    if (this.androidYt) {
+      this.androidYt.ytStop();
+    }
+    if (this.player) {
+      this.player.stopVideo?.();
+    }
+    this.active = false;
+    this.paused = true;
+  }
+
   setVolume(v: number) {
+    if (this.androidYt) {
+      this.androidYt.ytSetVolume(Math.round(v * 100));
+      return;
+    }
     if (this.player) {
       this.player.setVolume(Math.round(v * 100));
     }
   }
 
   stop() {
+    if (this.androidYt) {
+      this.androidYt.ytStop();
+    }
     if (this.player) {
       this.player.stopVideo();
     }

@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { FolderPlus, Plus, RefreshCw, Trash2 } from '@lucide/svelte';
+  import { ArrowLeft, FolderPlus, Plus, RefreshCw, Trash2 } from '@lucide/svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import GlassSelect from '../components/GlassSelect.svelte';
   import { invoke, isTauri } from '../services/ipc';
   import { app } from '../stores/app.svelte';
   import type { AppSettings, EqMode, LibraryFolder, PeqBand } from '../types/ipc';
-  import { applyMobileTheme, getSavedMobileThemeId, MOBILE_THEMES } from '../utils/theme';
+  import { APP_THEMES, applyAppTheme, getSavedThemeId, type AppThemeId } from '../utils/theme';
   import { onMount } from 'svelte';
 
-  let activeMobileTheme = $state(getSavedMobileThemeId());
+  let activeTheme = $state<AppThemeId>(getSavedThemeId());
 
   const EQ_LABELS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
 
@@ -116,12 +116,21 @@
     void save();
   }
 
-  onMount(async () => {
-    folders = await invoke('get_library_folders');
+  onMount(() => {
+    void invoke('get_library_folders').then((res) => {
+      folders = res;
+    });
+    if (typeof window !== 'undefined') {
+      (window as any).__mikifyFolderPicked = (path: string) => {
+        void addFolderPath(path);
+      };
+      (window as any).__mikifyFolderPickError = (msg: string) => {
+        app.toast(msg, 'error');
+      };
+    }
   });
 
   const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
-  let manualFolderPath = $state('');
 
   async function addFolderPath(path: string) {
     const trimmed = path.trim();
@@ -129,7 +138,6 @@
     try {
       await invoke('add_library_folder', { path: trimmed });
       folders = await invoke('get_library_folders');
-      manualFolderPath = '';
       app.toast('Folder added, scanning…', 'success');
       void invoke('scan_library');
     } catch (e) {
@@ -142,13 +150,18 @@
       app.toast('Folder picker requires Tauri runtime', 'error');
       return;
     }
+    const androidBridge = (window as any).MikifyMedia;
+    if (isAndroid && androidBridge?.pickMusicFolder) {
+      androidBridge.pickMusicFolder();
+      return;
+    }
     try {
       const selected = await open({ directory: true, multiple: false });
       if (typeof selected === 'string') {
         await addFolderPath(selected);
       }
-    } catch {
-      app.toast('Use the quick-add buttons or enter folder path below', 'info');
+    } catch (e) {
+      app.toast(`Could not open folder picker: ${e}`, 'error');
     }
   }
 
@@ -163,81 +176,52 @@
   }
 </script>
 
-<div class="p-6 h-full overflow-y-auto space-y-8 max-w-4xl">
-  <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
+<div class="p-4 sm:p-6 h-full overflow-y-auto space-y-6 max-w-4xl">
+  <div class="flex items-center gap-3">
+    <button
+      type="button"
+      onclick={() => app.goBack()}
+      class="md:hidden w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-text-secondary hover:text-white cursor-pointer"
+      title="Back"
+    >
+      <ArrowLeft class="w-4 h-4" />
+    </button>
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
+      <p class="text-xs text-text-secondary">Configure your library, audio output, themes, and DSP.</p>
+    </div>
+  </div>
 
   <!-- Library Folders -->
   <section class="p-5 rounded-2xl bg-bg-surface border border-border-subtle space-y-4">
-    <div class="flex items-center justify-between">
+    <div class="flex items-start justify-between gap-3">
       <div>
         <h2 class="text-sm font-semibold">Music Library Folders</h2>
-        <p class="text-xs text-text-secondary">Folders scanned recursively for local audio files.</p>
+        <p class="text-xs text-text-secondary mt-0.5">
+          Choose any folders on your device to scan for FLAC, WAV, MP3, AAC, ALAC, and OGG files.
+        </p>
       </div>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          onclick={() => {
-            app.toast('Scanning library…', 'info');
-            void invoke('scan_library').catch((e) => app.toast(`Scan failed: ${e}`, 'error'));
-          }}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-bg-elevated hover:bg-bg-hover text-xs cursor-pointer"
-        >
-          <RefreshCw class="w-3.5 h-3.5" />
-          Scan Now
-        </button>
-        <button
-          type="button"
-          onclick={addFolder}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-medium cursor-pointer"
-        >
-          <FolderPlus class="w-3.5 h-3.5" />
-          Add Folder
-        </button>
-      </div>
+      <button
+        type="button"
+        onclick={() => {
+          app.toast('Scanning library…', 'info');
+          void invoke('scan_library').catch((e) => app.toast(`Scan failed: ${e}`, 'error'));
+        }}
+        class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-bg-elevated hover:bg-bg-hover text-xs font-medium cursor-pointer"
+      >
+        <RefreshCw class="w-3.5 h-3.5" />
+        Scan Now
+      </button>
     </div>
 
-    {#if isAndroid}
-      <div class="space-y-2.5 pt-1">
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onclick={() => addFolderPath('/storage/emulated/0/Music')}
-            class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs text-text-primary cursor-pointer"
-          >
-            + Music
-          </button>
-          <button
-            type="button"
-            onclick={() => addFolderPath('/storage/emulated/0/Download')}
-            class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs text-text-primary cursor-pointer"
-          >
-            + Download
-          </button>
-          <button
-            type="button"
-            onclick={() => addFolderPath('/storage/emulated/0/Documents')}
-            class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 text-xs text-text-primary cursor-pointer"
-          >
-            + Documents
-          </button>
-        </div>
-        <div class="flex items-center gap-2">
-          <input
-            type="text"
-            bind:value={manualFolderPath}
-            placeholder="/storage/emulated/0/Music"
-            class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-bg-elevated border border-border-subtle text-xs text-text-primary outline-none font-mono"
-          />
-          <button
-            type="button"
-            onclick={() => addFolderPath(manualFolderPath)}
-            class="shrink-0 px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-medium cursor-pointer"
-          >
-            Add
-          </button>
-        </div>
-      </div>
-    {/if}
+    <button
+      type="button"
+      onclick={addFolder}
+      class="w-full flex items-center justify-center gap-2.5 py-3 px-6 rounded-full bg-[var(--accent)] text-white text-xs sm:text-sm font-semibold hover:brightness-110 active:scale-[0.99] transition-all shadow-lg cursor-pointer"
+    >
+      <FolderPlus class="w-4 h-4" />
+      Select Music Folders
+    </button>
 
     {#if folders.length === 0}
       <div class="text-xs text-text-muted py-3">No folders added yet.</div>
@@ -259,32 +243,38 @@
     {/if}
   </section>
 
-  <!-- Mobile Theme (mobile-only) -->
-  <section class="md:hidden p-5 rounded-2xl bg-bg-surface border border-border-subtle space-y-3">
+  <!-- Appearance & Theme -->
+  <section class="p-5 rounded-2xl bg-bg-surface border border-border-subtle space-y-3">
     <div>
-      <h2 class="text-sm font-semibold">Mobile Theme</h2>
-      <p class="text-[11px] text-text-secondary">
-        Customize your Dark Liquid Glass palette
+      <h2 class="text-sm font-semibold">Appearance &amp; Theme</h2>
+      <p class="text-xs text-text-secondary mt-0.5">
+        Switch the complete visual identity across all pages.
       </p>
     </div>
-    <div class="grid grid-cols-2 gap-2.5">
-      {#each MOBILE_THEMES as theme (theme.id)}
-        {@const selected = activeMobileTheme === theme.id}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      {#each APP_THEMES as theme (theme.id)}
+        {@const selected = activeTheme === theme.id}
         <button
           type="button"
           onclick={() => {
-            activeMobileTheme = theme.id;
-            applyMobileTheme(theme.id);
+            activeTheme = theme.id;
+            applyAppTheme(theme.id);
+            if (theme.id === 'liquid-glass') {
+              void app.updateDynamicTheme(app.playback.track);
+            }
           }}
-          class="flex items-center gap-2.5 p-2.5 rounded-xl border text-left text-xs transition-all cursor-pointer {selected
-            ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-white font-medium'
+          class="flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer {selected
+            ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-white'
             : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-white'}"
         >
           <span
-            class="w-5 h-5 rounded-full shrink-0 border border-white/20"
-            style="background: radial-gradient(circle at 30% 30%, {theme.accent}, {theme.bgBase});"
+            class="w-6 h-6 rounded-full shrink-0 border border-white/20 mt-0.5"
+            style="background: radial-gradient(circle at 30% 30%, {theme.previewAccent}, {theme.previewBg});"
           ></span>
-          <span class="truncate">{theme.name}</span>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-text-primary">{theme.name}</div>
+            <div class="text-[11px] text-text-secondary leading-snug mt-0.5">{theme.description}</div>
+          </div>
         </button>
       {/each}
     </div>
@@ -292,40 +282,58 @@
 
   <!-- Audio Output -->
   <section class="p-5 rounded-2xl bg-bg-surface border border-border-subtle space-y-4">
-    <h2 class="text-sm font-semibold">Audio Output (WASAPI)</h2>
+    <div>
+      <h2 class="text-sm font-semibold">
+        {isAndroid ? 'Audio Output (Android)' : 'Audio Output (WASAPI)'}
+      </h2>
+      <p class="text-xs text-text-secondary mt-0.5">
+        {isAndroid
+          ? 'Choose between Android AudioFlinger Shared Mode or direct USB DAC Bit-Perfect output.'
+          : 'Configure Windows audio device routing, Exclusive Mode, and buffer size.'}
+      </p>
+    </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-      <div class="space-y-1.5">
-        <span class="text-text-secondary block">Output Device</span>
-        <GlassSelect
-          value={draft.audio.deviceId ?? ''}
-          onchange={(val) => {
-            draft.audio.deviceId = val || null;
-            void save();
-          }}
-          title="Output Device"
-          class="w-full"
-          options={[
-            { value: '', label: 'System Default' },
-            ...app.devices.map((d) => ({
-              value: d.id,
-              label: `${d.name}${d.isDefault ? ' (Default)' : ''}`,
-            })),
-          ]}
-        />
-      </div>
+      {#if !isAndroid}
+        <div class="space-y-1.5">
+          <span class="text-text-secondary block">Output Device</span>
+          <GlassSelect
+            value={draft.audio.deviceId ?? ''}
+            onchange={(val) => {
+              draft.audio.deviceId = val || null;
+              void save();
+            }}
+            title="Output Device"
+            class="w-full"
+            options={[
+              { value: '', label: 'System Default' },
+              ...app.devices.map((d) => ({
+                value: d.id,
+                label: `${d.name}${d.isDefault ? ' (Default)' : ''}`,
+              })),
+            ]}
+          />
+        </div>
+      {/if}
 
       <div class="space-y-1.5">
-        <span class="text-text-secondary block">WASAPI Mode</span>
+        <span class="text-text-secondary block">
+          {isAndroid ? 'Android Output Mode' : 'WASAPI Mode'}
+        </span>
         <GlassSelect
           bind:value={draft.audio.shareMode}
           onchange={() => void save()}
-          title="WASAPI Mode"
+          title={isAndroid ? 'Android Output Mode' : 'WASAPI Mode'}
           class="w-full"
-          options={[
-            { value: 'shared', label: 'Shared Mode (Windows Mixer)' },
-            { value: 'exclusive', label: 'Exclusive Mode (Bit-Perfect)' },
-          ]}
+          options={isAndroid
+            ? [
+                { value: 'shared', label: 'Shared Mode (Android AudioFlinger)' },
+                { value: 'exclusive', label: 'USB Direct Mode (Bit-Perfect)' },
+              ]
+            : [
+                { value: 'shared', label: 'Shared Mode (Windows Mixer)' },
+                { value: 'exclusive', label: 'Exclusive Mode (Bit-Perfect)' },
+              ]}
         />
       </div>
 
@@ -596,5 +604,13 @@
         </div>
       {/if}
     </div>
+  </section>
+
+  <!-- About -->
+  <section class="p-5 rounded-2xl bg-bg-surface border border-border-subtle space-y-1.5 text-xs">
+    <h2 class="text-sm font-semibold">About Mikify</h2>
+    <p class="text-text-secondary">
+      Mikify v2.0.0 — Personal cross-platform music player by Miki.
+    </p>
   </section>
 </div>

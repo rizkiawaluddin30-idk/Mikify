@@ -64,11 +64,11 @@
     <button
       type="button"
       onclick={() => (app.searchOpen = true)}
-      class="w-full flex items-center justify-between px-4 py-1.5 rounded-full liquid-pill hover:bg-white/10 text-xs text-text-secondary hover:text-white transition-all cursor-pointer"
+      class="w-full flex items-center justify-between px-4 py-2.5 rounded-full liquid-pill hover:bg-white/10 text-xs sm:text-sm text-text-secondary hover:text-white transition-all cursor-pointer"
     >
       <span class="flex items-center gap-2.5">
-        <Search class="w-3.5 h-3.5 text-text-muted" />
-        <span>What do you want to play?</span>
+        <Search class="w-4 h-4 text-text-muted shrink-0" />
+        <span class="truncate">What do you want to play?</span>
       </span>
     </button>
   </div>

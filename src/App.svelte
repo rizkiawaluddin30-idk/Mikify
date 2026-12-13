@@ -85,12 +85,14 @@
         else void app.togglePlay();
       },
       onNext: () => {
-        if (youtube.active) void youtube.next();
-        else void app.next();
+        void app.next();
       },
       onPrev: () => {
-        if (youtube.active) void youtube.prev();
-        else void app.prev();
+        void app.prev();
+      },
+      onSeek: (ms: number) => {
+        if (youtube.active) youtube.seek(ms);
+        else void app.seek(ms);
       },
     };
     registerMediaSessionHandlers(handlers);

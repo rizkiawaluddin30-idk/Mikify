@@ -339,6 +339,7 @@ pub async fn start_android_usb_playback(
     path: String,
     target_bit_depth: Option<u16>,
     target_bytes_per_sample: Option<u16>,
+    start_position_ms: Option<u64>,
 ) -> Result<mikify_audio::SourceFormat, String> {
     use mikify_audio::decoder::AudioDecoderSession;
     use mikify_audio::dsp::DspProcessor;
@@ -348,6 +349,11 @@ pub async fn start_android_usb_playback(
     let gen = ANDROID_USB_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     let mut decoder = AudioDecoderSession::open(std::path::Path::new(&path))
         .map_err(|e| format!("Decoder open failed: {e}"))?;
+    if let Some(pos_ms) = start_position_ms {
+        if pos_ms > 0 {
+            let _ = decoder.seek_ms(pos_ms);
+        }
+    }
     let src = decoder.source_format().clone();
     let req_bytes = target_bytes_per_sample.unwrap_or(2);
     let req_bits = target_bit_depth
@@ -369,7 +375,8 @@ pub async fn start_android_usb_playback(
     #[cfg(target_os = "android")]
     {
         type WriteFn = unsafe extern "C" fn(*const u8, std::os::raw::c_int) -> std::os::raw::c_int;
-        type RunningFn = unsafe extern "C" fn() -> std::os::raw::c_int;
+        type StateFn = unsafe extern "C" fn() -> std::os::raw::c_int;
+        type FlushFn = unsafe extern "C" fn();
         extern "C" {
             fn dlopen(
                 filename: *const std::os::raw::c_char,
@@ -387,16 +394,33 @@ pub async fn start_android_usb_playback(
         }
         let write_ptr = unsafe { dlsym(handle, c"mikify_usb_write_pcm".as_ptr()) };
         let run_ptr = unsafe { dlsym(handle, c"mikify_usb_is_running".as_ptr()) };
+        let pause_ptr = unsafe { dlsym(handle, c"mikify_usb_is_paused".as_ptr()) };
+        let flush_ptr = unsafe { dlsym(handle, c"mikify_usb_flush".as_ptr()) };
         if write_ptr.is_null() || run_ptr.is_null() {
             return Err("USB audio symbols missing".into());
         }
         let write_pcm: WriteFn = unsafe { std::mem::transmute(write_ptr) };
-        let is_running: RunningFn = unsafe { std::mem::transmute(run_ptr) };
+        let is_running: StateFn = unsafe { std::mem::transmute(run_ptr) };
+        let is_paused: Option<StateFn> = if pause_ptr.is_null() {
+            None
+        } else {
+            Some(unsafe { std::mem::transmute(pause_ptr) })
+        };
+        if !flush_ptr.is_null() {
+            let flush_fn: FlushFn = unsafe { std::mem::transmute(flush_ptr) };
+            unsafe { flush_fn() };
+        }
 
         std::thread::spawn(move || {
             let mut scratch = PcmScratch::default();
             let mut dsp = DspProcessor::new(src.sample_rate, src.channels.max(1) as usize);
             while ANDROID_USB_GEN.load(std::sync::atomic::Ordering::SeqCst) == gen {
+                if let Some(pfn) = is_paused {
+                    if unsafe { pfn() } != 0 {
+                        std::thread::sleep(std::time::Duration::from_millis(15));
+                        continue;
+                    }
+                }
                 match decoder.next_decoded() {
                     Ok(Some(buf)) => {
                         adapt_pcm(
@@ -414,6 +438,12 @@ pub async fn start_android_usb_playback(
                         {
                             if unsafe { is_running() } == 0 {
                                 return;
+                            }
+                            if let Some(pfn) = is_paused {
+                                if unsafe { pfn() } != 0 {
+                                    std::thread::sleep(std::time::Duration::from_millis(15));
+                                    continue;
+                                }
                             }
                             let ptr = unsafe { scratch.out_bytes.as_ptr().add(offset) };
                             let written = unsafe {

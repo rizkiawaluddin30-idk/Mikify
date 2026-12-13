@@ -53,6 +53,93 @@ body,
   scrollbar-width: none;
 }
 
+/* Theme B: Classic Black (Pure black, Material You tonal surfaces, no glass blur) */
+:root[data-theme="classic-black"] {
+  --color-bg-base: #000000;
+  --color-bg-surface: #141416;
+  --color-bg-elevated: #1d1d21;
+  --color-bg-hover: #28282e;
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --accent: #a8c7fa;
+  --accent-contrast: #062e6f;
+  --bg-tint-1: transparent;
+  --bg-tint-2: transparent;
+}
+:root[data-theme="classic-black"] .liquid-glass,
+:root[data-theme="classic-black"] .liquid-glass-elevated,
+:root[data-theme="classic-black"] .liquid-pill {
+  background: #141416;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+:root[data-theme="classic-black"] .liquid-glass-elevated {
+  background: #1d1d21;
+}
+:root[data-theme="classic-black"] .liquid-pill {
+  background: #1d1d21;
+}
+
+/* Theme C: Retro (8-bit pixel-inspired typography, warm brown surfaces, selective rainbow accents) */
+:root[data-theme="retro"] {
+  --color-bg-base: #1c120b;
+  --color-bg-surface: #2c1d12;
+  --color-bg-elevated: #3d2818;
+  --color-bg-hover: #4e3420;
+  --color-border-subtle: #7f5539;
+  --color-border-strong: #b08968;
+  --color-text-primary: #faedcd;
+  --color-text-secondary: #ddb892;
+  --color-text-muted: #b08968;
+  --accent: #e07a5f;
+  --bg-tint-1: rgba(224, 122, 95, 0.14);
+  --bg-tint-2: rgba(127, 85, 57, 0.25);
+  font-family: "Courier New", "Lucida Console", ui-monospace, monospace;
+}
+:root[data-theme="retro"] .liquid-glass,
+:root[data-theme="retro"] .liquid-glass-elevated,
+:root[data-theme="retro"] .liquid-pill {
+  background: #2c1d12;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 2px solid #7f5539;
+  box-shadow: 3px 3px 0 #120b06;
+}
+:root[data-theme="retro"] .liquid-glass-elevated {
+  background: #3d2818;
+  border-image: linear-gradient(90deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93) 1;
+}
+
+/* Theme D: Spotify (#1DB954, #1ED760, #191414, #535353, #B3B3B3) */
+:root[data-theme="spotify"] {
+  --color-bg-base: #191414;
+  --color-bg-surface: #211c1c;
+  --color-bg-elevated: #2a2424;
+  --color-bg-hover: #535353;
+  --color-border-subtle: rgba(179, 179, 179, 0.14);
+  --color-border-strong: rgba(179, 179, 179, 0.28);
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #b3b3b3;
+  --color-text-muted: #8a8a8a;
+  --accent: #1DB954;
+  --bg-tint-1: rgba(29, 185, 84, 0.12);
+  --bg-tint-2: rgba(25, 20, 20, 0.6);
+}
+:root[data-theme="spotify"] .liquid-glass,
+:root[data-theme="spotify"] .liquid-glass-elevated,
+:root[data-theme="spotify"] .liquid-pill {
+  background: #211c1c;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(179, 179, 179, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="spotify"] .liquid-glass-elevated {
+  background: #2a2424;
+}
+
 /* Dark Liquid Glass surfaces */
 .liquid-glass {
   background: linear-gradient(

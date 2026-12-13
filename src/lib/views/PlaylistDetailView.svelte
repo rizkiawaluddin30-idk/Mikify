@@ -4,7 +4,6 @@
   import GlassSelect from '../components/GlassSelect.svelte';
   import { invoke } from '../services/ipc';
   import { app } from '../stores/app.svelte';
-  import { youtube, type YoutubeTrack } from '../stores/youtube.svelte';
   import type { PlaylistItem } from '../types/ipc';
   import { formatDuration } from '../utils/format';
 
@@ -53,26 +52,8 @@
   });
 
   function playItem(it: PlaylistItem) {
-    if (it.sourceType === 'local' && it.track) {
-      const localIds = sortedItems
-        .filter((x) => x.sourceType === 'local' && x.track)
-        .map((x) => x.track!.id);
-      void app.playTrack(it.track.id, localIds);
-    } else if (it.sourceType === 'youtube' && it.youtube) {
-      const ytList: YoutubeTrack[] = sortedItems
-        .filter((x) => x.sourceType === 'youtube' && x.youtube)
-        .map((x) => ({
-          videoId: x.youtube!.videoId,
-          title: x.youtube!.title,
-          artist: x.youtube!.artist,
-          album: x.youtube!.album,
-          durationText: '',
-          durationMs: x.youtube!.durationMs,
-          thumbnailUrl: x.youtube!.thumbnailUrl,
-        }));
-      const target = ytList.find((y) => y.videoId === it.youtube!.videoId) ?? ytList[0];
-      if (target) void youtube.playTrack(target, ytList);
-    }
+    const idx = sortedItems.indexOf(it);
+    void app.playMixedPlaylist(sortedItems, idx >= 0 ? idx : 0);
   }
 
   async function move(from: number, to: number) {
@@ -90,11 +71,11 @@
 <div class="p-6 h-full flex flex-col gap-5 overflow-hidden">
   <button
     type="button"
-    onclick={() => app.navigate({ name: 'playlists' })}
+    onclick={() => app.goBack()}
     class="flex items-center gap-1.5 text-xs text-text-secondary hover:text-white w-fit cursor-pointer"
   >
     <ArrowLeft class="w-4 h-4" />
-    Back to Playlists
+    Back
   </button>
 
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -143,20 +124,14 @@
             <Artwork path={itemArt(it)} sizeClass="w-10 h-10" roundedClass="rounded-lg" />
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm font-medium text-text-primary">{itemTitle(it)}</div>
-              <div class="truncate text-xs text-text-secondary">{itemArtist(it)}</div>
+              <div class="truncate text-xs text-text-secondary">
+                {itemArtist(it)} · <span class={it.sourceType === 'youtube' ? 'text-rose-300' : 'text-text-muted'}>{it.sourceType === 'youtube' ? 'YouTube' : 'Local'}</span>
+              </div>
             </div>
           </button>
 
-          <span
-            class="px-2 py-0.5 rounded-full text-[10px] border {it.sourceType === 'youtube'
-              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-              : 'bg-white/8 text-text-secondary border-white/10'}"
-          >
-            {it.sourceType === 'youtube' ? 'YouTube' : 'Local'}
-          </span>
-
           {#if sortBy === 'custom'}
-            <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="hidden md:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
               <button
                 type="button"
                 onclick={() => move(it.position, it.position - 1)}
@@ -178,14 +153,16 @@
             </div>
           {/if}
 
-          <span class="w-12 text-right text-xs text-text-muted tabular-nums">
-            {formatDuration(itemDuration(it))}
-          </span>
+          {#if itemDuration(it) > 0}
+            <span class="shrink-0 text-right text-xs text-text-muted tabular-nums">
+              {formatDuration(itemDuration(it))}
+            </span>
+          {/if}
 
           <button
             type="button"
             onclick={() => remove(it.position)}
-            class="p-1 text-text-muted hover:text-rose-400 cursor-pointer"
+            class="p-1 shrink-0 text-text-muted hover:text-rose-400 cursor-pointer"
             title="Remove"
           >
             <Trash2 class="w-3.5 h-3.5" />

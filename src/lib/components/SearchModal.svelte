@@ -88,8 +88,7 @@
                 <button
                   type="button"
                   onclick={() => {
-                    app.navigate({ name: 'album', id: al.id });
-                    close();
+                    app.navigateFromSearch({ name: 'album', id: al.id });
                   }}
                   class="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-bg-elevated text-left cursor-pointer"
                 >
@@ -107,8 +106,7 @@
                 <button
                   type="button"
                   onclick={() => {
-                    app.navigate({ name: 'artist', id: ar.id });
-                    close();
+                    app.navigateFromSearch({ name: 'artist', id: ar.id });
                   }}
                   class="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-bg-elevated text-left cursor-pointer"
                 >

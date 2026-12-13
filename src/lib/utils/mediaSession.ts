@@ -8,6 +8,8 @@ export interface MediaSessionPayload {
   artworkUrl?: string | null;
   isPlaying: boolean;
   durationMs?: number;
+  positionMs?: number;
+  isWebAudio?: boolean;
 }
 
 export interface MediaActionHandlers {
@@ -16,6 +18,7 @@ export interface MediaActionHandlers {
   onToggle: () => void;
   onNext: () => void;
   onPrev: () => void;
+  onSeek?: (positionMs: number) => void;
 }
 
 export function syncSystemMediaSession(opts: MediaSessionPayload): void {
@@ -46,6 +49,8 @@ export function syncSystemMediaSession(opts: MediaSessionPayload): void {
         opts.artworkUrl ?? '',
         opts.isPlaying,
         Math.round(opts.durationMs ?? 0),
+        Boolean(opts.isWebAudio),
+        Math.round(opts.positionMs ?? -1),
       );
     } catch {
       // ignore bridge errors
@@ -97,6 +102,13 @@ export function clearSystemMediaSession(): void {
 
 export function registerMediaSessionHandlers(handlers: MediaActionHandlers): void {
   (window as any).__mikifyMediaAction = (action: string) => {
+    if (action.startsWith('seek:')) {
+      const ms = Number(action.slice(5));
+      if (!Number.isNaN(ms) && ms >= 0) {
+        handlers.onSeek?.(ms);
+      }
+      return;
+    }
     switch (action) {
       case 'play':
         handlers.onPlay();

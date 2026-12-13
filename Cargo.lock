@@ -2134,7 +2134,7 @@ dependencies = [
 
 [[package]]
 name = "mikify"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "crossbeam-channel",
  "mikify-audio",
@@ -2156,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "mikify-audio"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "crossbeam-channel",
  "parking_lot",
@@ -2171,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "mikify-library"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "image",
