@@ -2,7 +2,7 @@
   import {
     Heart,
     ListMusic,
-    Maximize2,
+    Minimize2,
     Pause,
     Play,
     Repeat,
@@ -300,7 +300,7 @@
       class="p-1.5 rounded-lg text-text-secondary hover:text-white cursor-pointer"
       title="Mini player"
     >
-      <Maximize2 class="w-4 h-4" />
+      <Minimize2 class="w-4 h-4" />
     </button>
   </div>
 </footer>

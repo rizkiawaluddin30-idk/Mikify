@@ -7,7 +7,6 @@
     ListMusic,
     Music2,
     Radio,
-    Settings,
     Users,
   } from '@lucide/svelte';
   import { app, type Route } from '../stores/app.svelte';
@@ -54,8 +53,8 @@
     </nav>
   </div>
 
-  <div class="space-y-2">
-    {#if app.scanProgress}
+  {#if app.scanProgress}
+    <div class="space-y-2">
       <div class="px-3 py-2 rounded-xl bg-bg-elevated text-xs space-y-1">
         <div class="flex justify-between text-text-secondary">
           <span>Scanning…</span>
@@ -70,21 +69,6 @@
           ></div>
         </div>
       </div>
-    {/if}
-
-    <button
-      type="button"
-      onclick={() => app.navigate({ name: 'settings' })}
-      class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors duration-150 cursor-pointer {app
-        .route.name === 'settings'
-        ? 'bg-white/10 text-white font-medium'
-        : 'text-text-secondary hover:text-white hover:bg-white/5'}"
-    >
-      <Settings
-        class="w-4 h-4 {app.route.name === 'settings' ? 'text-[var(--accent)]' : ''}"
-        strokeWidth={1.8}
-      />
-      <span>Settings</span>
-    </button>
-  </div>
+    </div>
+  {/if}
 </aside>

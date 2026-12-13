@@ -1,12 +1,27 @@
 <script lang="ts">
-  import { Minimize2, Pause, Play, SkipBack, SkipForward } from '@lucide/svelte';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { Maximize2, Pause, Play, SkipBack, SkipForward } from '@lucide/svelte';
+  import { isTauri } from '../services/ipc';
   import { app } from '../stores/app.svelte';
   import Artwork from './Artwork.svelte';
 
   let track = $derived(app.playback.track);
+
+  function startDrag(e: MouseEvent) {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement | null)?.closest('button')) return;
+    if (isTauri()) {
+      void getCurrentWindow().startDragging();
+    }
+  }
 </script>
 
-<div class="h-full w-full bg-bg-base flex items-center justify-between px-4 gap-3">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  data-tauri-drag-region
+  onmousedown={startDrag}
+  class="h-full w-full bg-bg-base flex items-center justify-between px-4 gap-3 select-none cursor-grab active:cursor-grabbing"
+>
   {#if track}
     <Artwork
       path={track.artworkThumbPath ?? track.artworkPath}
@@ -14,12 +29,12 @@
       sizeClass="w-14 h-14"
       roundedClass="rounded-xl"
     />
-    <div class="min-w-0 flex-1">
+    <div data-tauri-drag-region class="min-w-0 flex-1">
       <div class="truncate text-sm font-medium text-text-primary">{track.title}</div>
       <div class="truncate text-xs text-text-secondary">{track.artistName}</div>
     </div>
   {:else}
-    <div class="flex-1 text-xs text-text-muted">Mikify Mini Player</div>
+    <div data-tauri-drag-region class="flex-1 text-xs text-text-muted">Mikify Mini Player</div>
   {/if}
 
   <div class="flex items-center gap-1.5">
@@ -46,7 +61,7 @@
       class="p-1.5 text-text-muted hover:text-white cursor-pointer"
       title="Restore window"
     >
-      <Minimize2 class="w-4 h-4" />
+      <Maximize2 class="w-4 h-4" />
     </button>
   </div>
 </div>
