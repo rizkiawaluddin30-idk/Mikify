@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1] - 2026-12-13
+
+### Bug Fixes
+- **Android YouTube Music (~1-Minute Cutoff & Distant Seek Error)**: Removed the spoofed Windows Desktop User-Agent from `BackgroundWebView` so Chromium uses the native Android WebView User-Agent, and enabled third-party cookies (`CookieManager.setAcceptThirdPartyCookies`) to prevent YouTube BotGuard 403 blocks on subsequent DASH chunks.
+- **Windows Desktop Mixed-Source Playlist & SMTC Sync**: Kept `#mikify-yt-player` permanently mounted in `App.svelte`, validated `iframe.isConnected` before reusing `YT.Player`, and guarded inactive YouTube callbacks (`if (!this.active) return;`) so `Local → YouTube → Local → YouTube` transitions work seamlessly without overwriting Windows SMTC metadata.
+
 ## [2.0.0] - 2026-12-13
 
 ### Android Overhaul & Major Fixes

@@ -73,6 +73,7 @@ class YoutubeStore {
   constructor() {
     if (typeof window !== 'undefined') {
       (window as any).__mikifyYtBgState = (state: string, posMs: number, durMs: number) => {
+        if (!this.active) return;
         this.paused = state !== 'playing';
         if (posMs > 0) this.positionMs = posMs;
         if (durMs > 0) this.durationMs = durMs;
@@ -96,6 +97,7 @@ class YoutubeStore {
         }
       };
       (window as any).__mikifyYtBgEnded = () => {
+        if (!this.active) return;
         this.paused = true;
         if (app.isMixedQueueActive) {
           void app.next();
@@ -103,9 +105,18 @@ class YoutubeStore {
           void this.next();
         }
       };
-      (window as any).__mikifyYtBgError = () => {
-        app.toast('This YouTube track cannot be embedded; skipping…', 'error');
-        void this.next();
+      (window as any).__mikifyYtBgError = (code: number) => {
+        if (!this.active) return;
+        const msg =
+          code === 101 || code === 150 || code === 153
+            ? 'This YouTube track cannot be embedded; skipping…'
+            : `YouTube playback error (${code}); skipping…`;
+        app.toast(msg, 'error');
+        if (app.isMixedQueueActive) {
+          void app.next();
+        } else {
+          void this.next();
+        }
       };
     }
     if (typeof document !== 'undefined') {
@@ -154,10 +165,19 @@ class YoutubeStore {
     const YT = (window as any).YT;
     if (!YT?.Player) throw new Error('YouTube IFrame API unavailable');
 
-    if (this.player) {
+    const iframeConnected = Boolean(this.player?.getIframe?.()?.isConnected);
+    if (this.player && iframeConnected) {
       this.player.loadVideoById(videoId);
       this.player.playVideo?.();
       return;
+    }
+    if (this.player) {
+      try {
+        this.player.destroy?.();
+      } catch {
+        // ignore
+      }
+      this.player = null;
     }
 
     await new Promise<void>((resolve) => {
@@ -179,6 +199,7 @@ class YoutubeStore {
             resolve();
           },
           onStateChange: (ev: any) => {
+            if (!this.active) return;
             const st = ev.data;
             if (st === YT.PlayerState.PLAYING) {
               this.paused = false;
@@ -217,9 +238,19 @@ class YoutubeStore {
               }
             }
           },
-          onError: () => {
-            app.toast('This YouTube track cannot be embedded; skipping…', 'error');
-            void this.next();
+          onError: (ev: any) => {
+            if (!this.active) return;
+            const code = ev?.data ?? 0;
+            const msg =
+              code === 101 || code === 150 || code === 153
+                ? 'This YouTube track cannot be embedded; skipping…'
+                : `YouTube playback error (${code}); skipping…`;
+            app.toast(msg, 'error');
+            if (app.isMixedQueueActive) {
+              void app.next();
+            } else {
+              void this.next();
+            }
           },
         },
       });
