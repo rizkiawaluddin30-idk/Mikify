@@ -204,6 +204,19 @@ fn pack_f32_to_target(samples: &[f32], target: &AudioFormat, out: &mut Vec<u8>) 
     }
 }
 
+fn lanczos3_kernel(x: f64) -> f64 {
+    let ax = x.abs();
+    if ax < 1e-9 {
+        return 1.0;
+    }
+    if ax >= 3.0 {
+        return 0.0;
+    }
+    let pi_x = std::f64::consts::PI * x;
+    let pi_x3 = pi_x / 3.0;
+    (pi_x.sin() / pi_x) * (pi_x3.sin() / pi_x3)
+}
+
 fn resample_linear(
     input: &[f32],
     channels: usize,
@@ -219,17 +232,23 @@ fn resample_linear(
     let out_frames = ((in_frames as u64 * out_rate as u64) / in_rate as u64).max(1) as usize;
     out.reserve(out_frames * channels);
     let ratio = in_rate as f64 / out_rate as f64;
+    let max_idx = (in_frames - 1) as isize;
 
     for i in 0..out_frames {
         let src_pos = i as f64 * ratio;
-        let idx0 = (src_pos.floor() as usize).min(in_frames - 1);
-        let idx1 = (idx0 + 1).min(in_frames - 1);
-        let frac = (src_pos - idx0 as f64) as f32;
+        let center = src_pos.floor() as isize;
 
         for ch in 0..channels {
-            let s0 = input[idx0 * channels + ch];
-            let s1 = input[idx1 * channels + ch];
-            out.push(s0 + (s1 - s0) * frac);
+            let mut sum = 0.0_f64;
+            let mut weight_sum = 0.0_f64;
+            for tap in (center - 2)..=(center + 3) {
+                let w = lanczos3_kernel(src_pos - tap as f64);
+                let clamped = tap.clamp(0, max_idx) as usize;
+                sum += input[clamped * channels + ch] as f64 * w;
+                weight_sum += w;
+            }
+            let sample = if weight_sum.abs() > 1e-9 { sum / weight_sum } else { 0.0 };
+            out.push(sample as f32);
         }
     }
 }

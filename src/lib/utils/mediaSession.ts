@@ -22,7 +22,8 @@ export interface MediaActionHandlers {
 }
 
 export function syncSystemMediaSession(opts: MediaSessionPayload): void {
-  if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+  const androidBridge = (window as any).MikifyMedia;
+  if ((!isTauri() || Boolean(androidBridge)) && typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
     try {
       const artwork = opts.artworkUrl
         ? [{ src: opts.artworkUrl, sizes: '512x512', type: 'image/jpeg' }]
@@ -39,7 +40,6 @@ export function syncSystemMediaSession(opts: MediaSessionPayload): void {
     }
   }
 
-  const androidBridge = (window as any).MikifyMedia;
   if (androidBridge?.updateMetadata) {
     try {
       androidBridge.updateMetadata(

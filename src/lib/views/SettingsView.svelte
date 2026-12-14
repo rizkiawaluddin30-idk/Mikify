@@ -610,7 +610,7 @@
   <section class="p-5 rounded-2xl bg-bg-surface border border-border-subtle space-y-1.5 text-xs">
     <h2 class="text-sm font-semibold">About Mikify</h2>
     <p class="text-text-secondary">
-      Mikify v2.0.1 — Personal cross-platform music player by Miki.
+      Mikify v2.0.2 — Personal cross-platform music player by Miki.
     </p>
   </section>
 </div>

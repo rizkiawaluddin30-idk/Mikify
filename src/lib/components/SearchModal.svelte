@@ -8,6 +8,13 @@
   let query = $state('');
   let results = $state<SearchResults>({ tracks: [], albums: [], artists: [] });
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let inputEl: HTMLInputElement | undefined = $state();
+
+  $effect(() => {
+    if (app.searchOpen) {
+      setTimeout(() => inputEl?.focus(), 10);
+    }
+  });
 
   function onInput() {
     if (timer) clearTimeout(timer);
@@ -41,6 +48,7 @@
       <div class="flex items-center gap-3 px-4 py-3 border-b border-border-subtle">
         <Search class="w-4 h-4 text-text-muted" />
         <input
+          bind:this={inputEl}
           type="text"
           bind:value={query}
           oninput={onInput}

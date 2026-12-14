@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.2] - 2026-12-15
+
+### Windows Desktop Updates
+- **WASAPI Exclusive Mode + Lanczos-3 Resampling**: Keeps WASAPI Exclusive Mode active (bypassing Windows Audio Mixer/APO) with 6-tap Lanczos-3 sinc resampling for DACs/speakers that do not expose 44.1 kHz (e.g. Edifier M60 48/96 kHz), while preserving Bit-Perfect Verified for native sample rates.
+- **Smooth 220ms Cosine Play/Pause Fade**: Added click-free 220ms cosine S-curve fade-in/fade-out on Windows WASAPI and YouTube Music without altering steady-state Bit-Perfect PCM samples.
+- **Mini Player & Search UX**: Kept YouTube Music playing seamlessly inside Mini Player (with full YouTube metadata & transport controls), swapped Mini Player icons, made Mini Player freely draggable, removed duplicate sidebar Settings button, and auto-focused Search input on open.
+- **Windows OS Media Controls (SMTC) Sync**: Routed all SMTC actions through the unified playback coordinator and added a loopback HTTP artwork server so local track cover art and metadata stay 100% synchronized across Local ↔ YouTube Music.
+
+### Android
+- Identical to `v2.0.1` (packaged as `Mikify_2.0.2_android-arm64.apk` to keep cross-platform versioning aligned).
+
 ## [2.0.1] - 2026-12-13
 
 ### Bug Fixes

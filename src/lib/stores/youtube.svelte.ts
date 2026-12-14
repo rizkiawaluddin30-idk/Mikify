@@ -62,6 +62,7 @@ class YoutubeStore {
 
   private player: any = null;
   private tickTimer: ReturnType<typeof setInterval> | null = null;
+  private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private containerId = 'mikify-yt-player';
 
   private get androidYt(): any {
@@ -328,10 +329,44 @@ class YoutubeStore {
       return;
     }
     if (!this.player) return;
+    if (this.fadeTimer) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    const targetVol = Math.round(app.playback.volume * 100);
+    const durationMs = 220;
+    const stepMs = 15;
+    const steps = Math.max(1, Math.round(durationMs / stepMs));
+    let step = 0;
+
     if (this.paused) {
+      this.player.setVolume?.(0);
       this.player.playVideo();
+      this.fadeTimer = setInterval(() => {
+        step += 1;
+        const t = Math.min(1, step / steps);
+        const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+        this.player?.setVolume?.(Math.round(targetVol * eased));
+        if (step >= steps && this.fadeTimer) {
+          clearInterval(this.fadeTimer);
+          this.fadeTimer = null;
+        }
+      }, stepMs);
     } else {
-      this.player.pauseVideo();
+      this.fadeTimer = setInterval(() => {
+        step += 1;
+        const t = Math.min(1, step / steps);
+        const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+        this.player?.setVolume?.(Math.round(targetVol * (1 - eased)));
+        if (step >= steps) {
+          if (this.fadeTimer) {
+            clearInterval(this.fadeTimer);
+            this.fadeTimer = null;
+          }
+          this.player?.pauseVideo?.();
+          this.player?.setVolume?.(targetVol);
+        }
+      }, stepMs);
     }
   }
 
@@ -385,6 +420,14 @@ class YoutubeStore {
     }
     this.active = false;
     this.paused = true;
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = 'none';
+      } catch {
+        // ignore
+      }
+    }
   }
 
   setVolume(v: number) {

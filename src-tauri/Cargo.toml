@@ -1,6 +1,6 @@
 [package]
 name = "mikify"
-version = "2.0.1"
+version = "2.0.2"
 description = "Mikify — High-fidelity Windows desktop music player"
 edition = "2021"
 

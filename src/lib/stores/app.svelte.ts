@@ -365,6 +365,18 @@ class AppStore {
     });
   }
 
+  private syncDesktopLocalMetadata(track: Track | null, isPlaying: boolean) {
+    if (!track || this.androidAudio) return;
+    syncSystemMediaSession({
+      title: track.title,
+      artist: track.artistName,
+      album: track.albumTitle,
+      artworkUrl: track.artworkPath ?? track.artworkThumbPath,
+      isPlaying,
+      durationMs: this.playback.durationMs || track.durationMs,
+    });
+  }
+
   async stopLocalForSourceSwitch() {
     if (this.androidAudio) {
       await tauriInvoke('stop_android_usb_playback').catch(() => {});
@@ -459,6 +471,13 @@ class AppStore {
         this.interpolatedPositionMs = st.positionMs;
         this.lastPosPayload = null;
       }
+      if (!this.androidAudio && st.track && (st.status === 'playing' || st.status === 'paused')) {
+        void import('./youtube.svelte').then(({ youtube }) => {
+          if (!youtube.active) {
+            this.syncDesktopLocalMetadata(st.track, st.status === 'playing');
+          }
+        });
+      }
     });
     await listen('playback_position_changed', (pos) => {
       this.lastPosPayload = pos;
@@ -471,6 +490,12 @@ class AppStore {
       this.updateDynamicTheme(track);
       if (track?.path && this.androidAudio?.playLocal) {
         void this.playAndroidLocalTrack(track);
+      } else if (track && !this.androidAudio) {
+        void import('./youtube.svelte').then(({ youtube }) => {
+          if (!youtube.active) {
+            this.syncDesktopLocalMetadata(track, this.playback.status === 'playing');
+          }
+        });
       }
     });
     await listen('queue_changed', (q) => {

@@ -161,6 +161,28 @@ pub fn negotiate_exclusive_format(
         }
     }
 
+    // Fallback: if the DAC/speaker (e.g. Edifier M60) does not support the source sample rate
+    // in Exclusive Mode, negotiate Exclusive Mode at a supported hardware rate so we still
+    // bypass the Windows Audio Mixer and resample cleanly in Mikify.
+    let fallback_rates = [96_000_usize, 48_000, 88_200, 192_000, 44_100];
+    for &rate in &fallback_rates {
+        if rate == sr {
+            continue;
+        }
+        let fb_cands = [
+            WaveFormat::new(32, 24, WasapiSampleType::Int, rate, ch, None),
+            WaveFormat::new(24, 24, WasapiSampleType::Int, rate, ch, None),
+            WaveFormat::new(32, 32, WasapiSampleType::Int, rate, ch, None),
+            WaveFormat::new(16, 16, WasapiSampleType::Int, rate, ch, None),
+            WaveFormat::new(32, 32, WasapiSampleType::Float, rate, ch, None),
+        ];
+        for cand in &fb_cands {
+            if let Ok(accepted) = client.is_supported_exclusive_with_quirks(cand) {
+                return Ok(accepted);
+            }
+        }
+    }
+
     Err(AudioError::UnsupportedFormat(format!(
         "Device does not support {} Hz / {} ch ({:?}-bit) in Exclusive Mode",
         source.sample_rate, source.channels, source.bits_per_sample
@@ -405,7 +427,7 @@ pub fn start_wasapi_stream(
             );
 
             let _ = init_tx.send(Ok((
-                format,
+                format.clone(),
                 actual_share_mode,
                 device_id,
                 device_name,
@@ -414,9 +436,21 @@ pub fn start_wasapi_stream(
             )));
 
             let poll_sleep = Duration::from_millis((config.buffer_ms / 4).clamp(5, 25) as u64);
+            let fade_total_frames = ((format.sample_rate as usize) * 220 / 1000).max(1);
+            let mut fade_in_done: usize = 0;
+            let mut fading_out = false;
+            let mut fade_out_done: usize = 0;
 
             // Real-time audio render loop: NO file I/O, NO heap allocation, NO blocking locks.
-            while !thread_stop.load(Ordering::Acquire) {
+            loop {
+                if !fading_out && thread_stop.load(Ordering::Acquire) {
+                    fading_out = true;
+                }
+                if fading_out && fade_out_done >= fade_total_frames {
+                    thread::sleep(Duration::from_millis(config.buffer_ms.clamp(20, 80) as u64));
+                    break;
+                }
+
                 if let Some(ref h_event) = event_handle {
                     if h_event.wait_for_event(500).is_err() {
                         if thread_stop.load(Ordering::Acquire) {
@@ -426,10 +460,6 @@ pub fn start_wasapi_stream(
                     }
                 } else {
                     thread::sleep(poll_sleep);
-                }
-
-                if thread_stop.load(Ordering::Acquire) {
-                    break;
                 }
 
                 let avail_frames = match audio_client.get_available_space_in_frames() {
@@ -470,7 +500,21 @@ pub fn start_wasapi_stream(
                         }
                     }
                     scratch[avail_bytes..bytes_needed].fill(0);
-                    underruns.fetch_add(1, Ordering::Relaxed);
+                    if !fading_out {
+                        underruns.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+
+                if fading_out {
+                    let start_t = fade_out_done as f32 / fade_total_frames as f32;
+                    fade_out_done = (fade_out_done + frames_to_write).min(fade_total_frames);
+                    let end_t = fade_out_done as f32 / fade_total_frames as f32;
+                    apply_gain_ramp(&mut scratch[..bytes_needed], &format, start_t, end_t, false);
+                } else if fade_in_done < fade_total_frames {
+                    let start_t = fade_in_done as f32 / fade_total_frames as f32;
+                    fade_in_done = (fade_in_done + frames_to_write).min(fade_total_frames);
+                    let end_t = fade_in_done as f32 / fade_total_frames as f32;
+                    apply_gain_ramp(&mut scratch[..bytes_needed], &format, start_t, end_t, true);
                 }
 
                 match render_client.write_to_device(&scratch[..bytes_needed], None) {
@@ -506,6 +550,52 @@ pub fn start_wasapi_stream(
         stop_flag,
         join_handle: Some(join_handle),
     })
+}
+
+fn apply_gain_ramp(buf: &mut [u8], format: &AudioFormat, start_t: f32, end_t: f32, fade_in: bool) {
+    let ch = format.channels.max(1) as usize;
+    let bps = format.bytes_per_sample();
+    if bps == 0 {
+        return;
+    }
+    let total_frames = buf.len() / (ch * bps);
+    if total_frames == 0 {
+        return;
+    }
+    let denom = total_frames.max(1) as f32;
+    for frame in 0..total_frames {
+        let t = (start_t + (end_t - start_t) * (frame as f32 / denom)).clamp(0.0, 1.0);
+        let eased = 0.5 - 0.5 * (std::f32::consts::PI * t).cos();
+        let g = if fade_in { eased } else { 1.0 - eased };
+        let base = frame * ch * bps;
+        for c in 0..ch {
+            let off = base + c * bps;
+            match (format.sample_type, format.container_bits) {
+                (SampleType::Int, 16) => {
+                    let s = i16::from_le_bytes([buf[off], buf[off + 1]]);
+                    let v = (s as f32 * g).round().clamp(i16::MIN as f32, i16::MAX as f32) as i16;
+                    buf[off..off + 2].copy_from_slice(&v.to_le_bytes());
+                }
+                (SampleType::Int, 24) => {
+                    let sign = if buf[off + 2] & 0x80 != 0 { 0xFF } else { 0x00 };
+                    let s = i32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], sign]);
+                    let v = (s as f32 * g).round().clamp(-8_388_608.0, 8_388_607.0) as i32;
+                    buf[off..off + 3].copy_from_slice(&v.to_le_bytes()[0..3]);
+                }
+                (SampleType::Int, 32) => {
+                    let s = i32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]]);
+                    let v = ((s as f64) * (g as f64)).round().clamp(i32::MIN as f64, i32::MAX as f64) as i32;
+                    buf[off..off + 4].copy_from_slice(&v.to_le_bytes());
+                }
+                (SampleType::Float, 32) => {
+                    let s = f32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]]);
+                    let v = s * g;
+                    buf[off..off + 4].copy_from_slice(&v.to_le_bytes());
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 fn map_wasapi_err(err: WasapiError) -> AudioError {

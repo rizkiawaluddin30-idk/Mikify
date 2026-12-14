@@ -164,10 +164,6 @@
       <PipelinePanel />
     </div>
 
-    <div class="fixed bottom-0 right-0 w-[1px] h-[1px] pointer-events-none opacity-[0.01]" aria-hidden="true">
-      <div id="mikify-yt-player"></div>
-    </div>
-
     <div class="px-2 pb-[max(env(safe-area-inset-bottom),8px)] relative z-10 space-y-2">
       <div class={app.route.name === 'nowPlaying' ? 'hidden md:block' : ''}>
         <PlayerBar />
@@ -176,6 +172,10 @@
     </div>
   </div>
 {/if}
+
+<div class="fixed bottom-0 right-0 w-[1px] h-[1px] pointer-events-none opacity-[0.01]" aria-hidden="true">
+  <div id="mikify-yt-player"></div>
+</div>
 
 <SearchModal />
 <AddToPlaylistModal />
