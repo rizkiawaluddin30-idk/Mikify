@@ -35,13 +35,13 @@
 
 <header
   data-tauri-drag-region
-  class="h-14 md:h-12 shrink-0 px-3 flex items-center justify-between gap-3 select-none z-30"
+  class="h-14 md:h-12 shrink-0 px-2.5 sm:px-3 flex items-center justify-between gap-2 sm:gap-3 select-none z-30"
 >
   <!-- Left: Brand + Home -->
-  <div class="flex items-center gap-2.5 min-w-0">
-    <div class="flex items-center gap-2 px-1.5 py-1 rounded-xl">
-      <img src={logoUrl} alt="Mikify" class="w-6 h-6 object-cover rounded-lg" />
-      <span class="font-semibold tracking-tight text-sm text-white">Mikify</span>
+  <div class="flex items-center gap-2 shrink-0">
+    <div class="flex items-center gap-2 px-1 py-1 rounded-xl">
+      <img src={logoUrl} alt="Mikify" class="w-6 h-6 shrink-0 object-cover rounded-lg" />
+      <span class="hidden min-[380px]:inline font-semibold tracking-tight text-sm text-white">Mikify</span>
       {#if app.isPreview}
         <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
           Preview
@@ -60,13 +60,13 @@
   </div>
 
   <!-- Center: Spotify-style Search Pill -->
-  <div data-tauri-drag-region class="flex-1 max-w-md flex justify-center">
+  <div data-tauri-drag-region class="flex-1 min-w-0 max-w-md flex justify-center">
     <button
       type="button"
       onclick={() => (app.searchOpen = true)}
-      class="w-full flex items-center justify-between px-4 py-2.5 rounded-full liquid-pill hover:bg-white/10 text-xs sm:text-sm text-text-secondary hover:text-white transition-all cursor-pointer"
+      class="w-full min-w-0 overflow-hidden flex items-center justify-between px-3 sm:px-4 py-2 sm:py-2.5 rounded-full liquid-pill hover:bg-white/10 text-xs sm:text-sm text-text-secondary hover:text-white transition-all cursor-pointer"
     >
-      <span class="flex items-center gap-2.5">
+      <span class="flex items-center gap-2 min-w-0 w-full">
         <Search class="w-4 h-4 text-text-muted shrink-0" />
         <span class="truncate">What do you want to play?</span>
       </span>
@@ -74,7 +74,7 @@
   </div>
 
   <!-- Right: Settings + Window Controls -->
-  <div class="flex items-center gap-1">
+  <div class="flex items-center gap-1 shrink-0">
     <button
       type="button"
       onclick={() => app.navigate({ name: 'settings' })}

@@ -9,7 +9,8 @@
 - **Windows OS Media Controls (SMTC) Sync**: Routed all SMTC actions through the unified playback coordinator and added a loopback HTTP artwork server so local track cover art and metadata stay 100% synchronized across Local ↔ YouTube Music.
 
 ### Android
-- Identical to `v2.0.1` (packaged as `Mikify_2.0.2_android-arm64.apk` to keep cross-platform versioning aligned).
+- **Adaptive Mobile UI**: Fixed header search pill overlap, YouTube Music search button clipping, and Albums/Tracks/Artists filter & sort overflow across narrow viewports, aspect ratios, and large Display/Screen Zoom settings (e.g. Samsung A24).
+- Updated Android `versionCode` to `20002` and `versionName` to `2.0.2`.
 
 ## [2.0.1] - 2026-12-13
 

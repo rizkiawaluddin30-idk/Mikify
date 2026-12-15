@@ -15,15 +15,15 @@
   });
 </script>
 
-<div class="p-6 h-full flex flex-col gap-5 overflow-hidden">
-  <div class="flex items-center justify-between gap-4">
+<div class="p-4 sm:p-6 h-full flex flex-col gap-4 sm:gap-5 overflow-hidden">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
     <h1 class="text-2xl font-semibold tracking-tight">Artists</h1>
     <input
       type="text"
       bind:value={search}
       oninput={load}
       placeholder="Filter artists…"
-      class="px-3 py-1.5 rounded-xl bg-bg-surface border border-border-subtle text-xs text-text-primary outline-none focus:border-[var(--accent)]"
+      class="w-full sm:w-52 min-w-0 px-3 py-1.5 rounded-xl bg-bg-surface border border-border-subtle text-xs text-text-primary outline-none focus:border-[var(--accent)]"
     />
   </div>
 

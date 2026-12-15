@@ -22,8 +22,8 @@ android {
         applicationId = "com.mikify.player"
         minSdk = 24
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "20001").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "2.0.1")
+        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "20002").toInt()
+        versionName = tauriProperties.getProperty("tauri.android.versionName", "2.0.2")
     }
     buildTypes {
         getByName("debug") {

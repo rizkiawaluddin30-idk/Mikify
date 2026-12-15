@@ -16,7 +16,7 @@
   }
 </script>
 
-<div class="p-6 h-full flex flex-col gap-5 overflow-hidden">
+<div class="p-4 sm:p-6 h-full flex flex-col gap-4 sm:gap-5 overflow-hidden">
   <div class="flex items-center justify-between gap-4">
     <div class="flex items-center gap-3">
       <CirclePlay class="w-6 h-6 text-[var(--accent)]" strokeWidth={1.8} />
@@ -29,9 +29,9 @@
     </div>
   </div>
 
-  <div class="flex items-center gap-2">
-    <div class="flex-1 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-bg-surface border border-border-subtle">
-      <Search class="w-4 h-4 text-text-muted" />
+  <div class="flex items-center gap-2 min-w-0">
+    <div class="flex-1 min-w-0 flex items-center gap-2 px-3 py-2.5 rounded-xl bg-bg-surface border border-border-subtle">
+      <Search class="w-4 h-4 text-text-muted shrink-0" />
       <input
         type="text"
         bind:value={query}
@@ -39,14 +39,14 @@
           if (e.key === 'Enter') doSearch();
         }}
         placeholder="Search songs, artists, or albums on YouTube Music…"
-        class="flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
+        class="flex-1 min-w-0 w-full bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
       />
     </div>
     <button
       type="button"
       onclick={doSearch}
       disabled={youtube.searching}
-      class="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:brightness-110 cursor-pointer"
+      class="shrink-0 px-3.5 sm:px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:brightness-110 cursor-pointer"
     >
       {youtube.searching ? 'Searching…' : 'Search'}
     </button>

@@ -13,7 +13,7 @@
   }
 </script>
 
-<div class="p-6 h-full flex flex-col gap-6 overflow-y-auto">
+<div class="p-4 sm:p-6 h-full flex flex-col gap-5 sm:gap-6 overflow-y-auto">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <h1 class="text-2xl font-semibold tracking-tight">Playlists</h1>
     <div class="flex items-center gap-2 w-full sm:w-auto">
