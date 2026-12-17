@@ -1,4 +1,27 @@
 export type AppThemeId = 'liquid-glass' | 'classic-black' | 'retro' | 'spotify';
+export type RetroStyle = 'walkman' | 'ipod';
+
+export interface RetroStyleOption {
+  id: RetroStyle;
+  name: string;
+  description: string;
+  accent: string;
+}
+
+export const RETRO_STYLES: RetroStyleOption[] = [
+  {
+    id: 'walkman',
+    name: 'Walkman (Landscape)',
+    description: 'Black · Silver · Gold cassette deck with forced horizontal hold.',
+    accent: '#d4af37',
+  },
+  {
+    id: 'ipod',
+    name: 'iPod Classic (Portrait)',
+    description: 'Anodized silver body, white Click Wheel & gray legends.',
+    accent: '#9ca3af',
+  },
+];
 
 export interface AppTheme {
   id: AppThemeId;
@@ -29,10 +52,10 @@ export const APP_THEMES: AppTheme[] = [
   {
     id: 'retro',
     name: 'Retro',
-    description: '8-bit pixel typography, warm brown surfaces, and rainbow highlights.',
+    description: 'Walkman Cassette & iPod Classic physical hardware player skins.',
     previewBg: '#1c120b',
     previewSurface: '#2c1d12',
-    previewAccent: '#e07a5f',
+    previewAccent: '#d4af37',
   },
   {
     id: 'spotify',
@@ -45,6 +68,29 @@ export const APP_THEMES: AppTheme[] = [
 ];
 
 const STORAGE_KEY = 'mikify_theme_v2';
+const RETRO_STYLE_KEY = 'mikify_retro_style_v1';
+
+export function getSavedRetroStyle(): RetroStyle {
+  try {
+    const val = localStorage.getItem(RETRO_STYLE_KEY);
+    if (val === 'walkman' || val === 'ipod') {
+      return val;
+    }
+  } catch {
+    // ignore
+  }
+  return 'walkman';
+}
+
+export function applyRetroStyle(style: RetroStyle): void {
+  try {
+    localStorage.setItem(RETRO_STYLE_KEY, style);
+  } catch {
+    // ignore
+  }
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-retro-style', style);
+}
 
 export function getSavedThemeId(): AppThemeId {
   try {

@@ -112,6 +112,37 @@ body,
   border-image: linear-gradient(90deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93) 1;
 }
 
+@keyframes reel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-reel-spin {
+  animation: reel-spin 3.2s linear infinite;
+}
+
+:root[data-theme='retro'][data-retro-style='walkman'] {
+  --color-bg-base: #111113;
+  --color-bg-surface: #1b1b1f;
+  --color-bg-elevated: #25252b;
+  --color-border-subtle: rgba(212, 175, 55, 0.28);
+  --color-border-strong: rgba(212, 175, 55, 0.55);
+  --accent: #d4af37;
+}
+
+:root[data-theme='retro'][data-retro-style='ipod'] {
+  --color-bg-base: #141619;
+  --color-bg-surface: #1e2126;
+  --color-bg-elevated: #2a2e35;
+  --color-border-subtle: rgba(203, 213, 225, 0.22);
+  --color-border-strong: rgba(203, 213, 225, 0.45);
+  --accent: #94a3b8;
+}
+
 /* Theme D: Spotify (#1DB954, #1ED760, #191414, #535353, #B3B3B3) */
 :root[data-theme="spotify"] {
   --color-bg-base: #191414;

@@ -5,10 +5,10 @@
   import { invoke, isTauri } from '../services/ipc';
   import { app } from '../stores/app.svelte';
   import type { AppSettings, EqMode, LibraryFolder, PeqBand } from '../types/ipc';
-  import { APP_THEMES, applyAppTheme, getSavedThemeId, type AppThemeId } from '../utils/theme';
+  import { APP_THEMES, RETRO_STYLES } from '../utils/theme';
   import { onMount } from 'svelte';
 
-  let activeTheme = $state<AppThemeId>(getSavedThemeId());
+  let activeTheme = $derived(app.themeId);
 
   const EQ_LABELS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
 
@@ -257,8 +257,7 @@
         <button
           type="button"
           onclick={() => {
-            activeTheme = theme.id;
-            applyAppTheme(theme.id);
+            app.setTheme(theme.id);
             if (theme.id === 'liquid-glass') {
               void app.updateDynamicTheme(app.playback.track);
             }
@@ -278,6 +277,33 @@
         </button>
       {/each}
     </div>
+
+    {#if activeTheme === 'retro'}
+      <div class="pt-2 border-t border-border-subtle space-y-2">
+        <div class="text-xs font-medium text-text-primary">Retro Hardware Player</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {#each RETRO_STYLES as style (style.id)}
+            {@const isStyle = app.retroStyle === style.id}
+            <button
+              type="button"
+              onclick={() => app.setRetroStyle(style.id)}
+              class="flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer {isStyle
+                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-white'
+                : 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-white'}"
+            >
+              <span
+                class="w-5 h-5 rounded-md shrink-0 border border-white/25 mt-0.5"
+                style="background: {style.accent};"
+              ></span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-text-primary">{style.name}</div>
+                <div class="text-[11px] text-text-secondary leading-snug mt-0.5">{style.description}</div>
+              </div>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
   </section>
 
   <!-- Audio Output -->

@@ -21,7 +21,7 @@ import type {
 } from '../types/ipc';
 import { applyTheme, extractColorsFromUrl, resetTheme } from '../utils/color';
 import { syncSystemMediaSession } from '../utils/mediaSession';
-import { applyAppTheme, getSavedThemeId } from '../utils/theme';
+import { applyAppTheme, applyRetroStyle, getSavedRetroStyle, getSavedThemeId, type AppThemeId, type RetroStyle } from '../utils/theme';
 
 export type Route =
   | { name: 'home' }
@@ -174,8 +174,31 @@ class AppStore {
     | null
   >(null);
   toasts = $state<Toast[]>([]);
+  themeId = $state<AppThemeId>(getSavedThemeId());
+  retroStyle = $state<RetroStyle>(getSavedRetroStyle());
   private nextToastId = 1;
   readonly isPreview = !isTauri();
+
+  syncRetroDisplayMode() {
+    const mode = this.themeId === 'retro' ? this.retroStyle : 'default';
+    try {
+      (window as any).MikifyMedia?.setRetroDisplayMode?.(mode);
+    } catch {
+      // Desktop / non-Android WebView
+    }
+  }
+
+  setTheme(id: AppThemeId) {
+    this.themeId = id;
+    applyAppTheme(id);
+    this.syncRetroDisplayMode();
+  }
+
+  setRetroStyle(style: RetroStyle) {
+    this.retroStyle = style;
+    applyRetroStyle(style);
+    this.syncRetroDisplayMode();
+  }
 
   switchTab(route: Route) {
     this.baseRoute = route;
@@ -206,6 +229,9 @@ class AppStore {
   }
 
   goBack(): boolean {
+    if ((window as any).__mikifyRetroBack?.()) {
+      return true;
+    }
     if (this.playlistPickerTarget) {
       this.playlistPickerTarget = null;
       return true;
@@ -397,7 +423,9 @@ class AppStore {
   }
 
   async init() {
-    applyAppTheme(getSavedThemeId());
+    applyAppTheme(this.themeId);
+    applyRetroStyle(this.retroStyle);
+    this.syncRetroDisplayMode();
     if (typeof window !== 'undefined') {
       window.history.replaceState({ mikifyRoot: true }, '');
       window.history.pushState({ mikifyGuard: true }, '');

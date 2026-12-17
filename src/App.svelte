@@ -6,6 +6,8 @@
   import PipelinePanel from './lib/components/PipelinePanel.svelte';
   import PlayerBar from './lib/components/PlayerBar.svelte';
   import QueuePanel from './lib/components/QueuePanel.svelte';
+  import RetroIpodShell from './lib/components/RetroIpodShell.svelte';
+  import RetroWalkmanShell from './lib/components/RetroWalkmanShell.svelte';
   import SearchModal from './lib/components/SearchModal.svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
   import TitleBar from './lib/components/TitleBar.svelte';
@@ -117,6 +119,13 @@
 
 {#if app.miniPlayer}
   <MiniPlayer />
+{:else if app.themeId === 'retro'}
+  {#if app.retroStyle === 'walkman'}
+    <RetroWalkmanShell />
+  {:else}
+    <RetroIpodShell />
+  {/if}
+  <Toasts />
 {:else}
   <div class="h-screen w-screen flex flex-col bg-bg-base text-text-primary overflow-hidden relative pt-[max(env(safe-area-inset-top),28px)] md:pt-0">
     <!-- Ambient Dark Liquid Glass backdrop orbs -->

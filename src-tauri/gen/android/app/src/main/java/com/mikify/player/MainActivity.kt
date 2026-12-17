@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
 import android.media.AudioAttributes
@@ -21,6 +22,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : TauriActivity() {
   private var mediaBridge: MikifyMediaBridge? = null
@@ -79,6 +83,28 @@ class MainActivity : TauriActivity() {
     super.onStop()
     if (MikifyPlaybackService.isPlayingActive) {
       wryWebView?.resumeTimers()
+    }
+  }
+
+  fun applyRetroDisplayMode(mode: String) {
+    runOnUiThread {
+      val controller = WindowCompat.getInsetsController(window, window.decorView)
+      controller.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      when (mode) {
+        "walkman" -> {
+          requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+          controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        "ipod" -> {
+          requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+          controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        else -> {
+          requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+          controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+      }
     }
   }
 
@@ -483,5 +509,10 @@ private class MikifyMediaBridge(
       action = MikifyPlaybackService.ACTION_YT_STOP
     }
     activity.startService(intent)
+  }
+
+  @JavascriptInterface
+  fun setRetroDisplayMode(mode: String) {
+    activity.applyRetroDisplayMode(mode)
   }
 }
